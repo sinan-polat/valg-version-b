@@ -6,10 +6,10 @@
 (function () {
   'use strict';
   const TASKS = [
-    { id: 'T1', group: 'Borger', text: 'Find ud af, hvor mange mandater Hørsholm Kommune fik ved Kommunalvalg 2025, og hvilket parti der fik flest.', answer: '19 mandater. Parti C (Det Konservative Folkeparti) fik flest (7).' },
+    { id: 'T1', group: 'Borger', text: 'Find ud af, hvor mange mandater der er i alt i Hørsholm Kommunes byråd efter Kommunalvalg 2025, og hvilket parti der fik flest.', answer: '19 mandater. Parti C (Det Konservative Folkeparti) fik flest (7).' },
     { id: 'T2', group: 'Journalist / analytiker', text: 'Sammenlign mandatfordelingen i Hørsholm og Ishøj ved Kommunalvalg 2025, og hent tallene, så du kan åbne dem i et regneark.', answer: 'Når sammenligningssiden for Hørsholm vs. Ishøj og henter filen.' },
     { id: 'T3', group: 'Borger / analytiker', text: 'Find ud af, hvilket parti der fik flest mandater i Ishøj, og om partiet fik flere eller færre mandater end ved valget i 2021.', answer: 'A (Socialdemokratiet) fik 7 mandater – to færre end i 2021 (9).' },
-    { id: 'T4', group: 'Journalist / analytiker', text: 'Du skal bruge valgtal fra alle kommuner i Region Hovedstaden i et regneark. Hent dem.', answer: 'Hent data-siden: området "Vælg regioner" → Region Hovedstaden → henter filen (29 kommuner).' },
+    { id: 'T4', group: 'Journalist / analytiker', text: 'Du skal bruge valgtal fra Kommunalvalg 2025 for alle kommuner i Region Hovedstaden i et regneark. Hent dem.', answer: 'Hent data → Kommunalvalg 2025 → «Kommunerne i en region» → Region Hovedstaden → henter Excel-filen (29 kommuner).' },
   ];
   const KEY = 'valgTestResults', PKEY = 'valgTestPid';
   const params = new URLSearchParams(location.search);
@@ -91,8 +91,7 @@
         body.append(el('details', {}, el('summary', {}, 'Forventet svar'), el('div', { class: 'fine' }, t.answer)));
         body.append(el('button', { class: 'tb pri', onclick: startTask }, '▶ Start (panelet lukkes)'));
       } else body.append(el('div', { class: 'fine' }, 'Vælg en opgave, læs den højt, og tryk Start.'));
-      body.append(el('div', { class: 'row' },
-        el('button', { class: 'tb', onclick: () => { S.phase = 'sus'; S.sus = []; render(); } }, 'SUS')));
+      /* runde 11: SUS-knappen er fjernet fra panelet – SUS bruges ikke i rapporten, og P03 undrede sig over knappen (26:15). Koden til SUS står uændret nedenfor. */
     } else if (S.phase === 'running') {
       const t = TASKS.find(x => x.id === S.task);
       body.append(el('div', { class: 'task' }, el('b', {}, t.id + ' · kører'), t.text));

@@ -71,7 +71,7 @@ Siden har `noindex`, så søgemaskiner ikke bør vise den, men et offentligt lin
 | Hent en region | Hent data → "Region Hovedstaden (29 kommuner)" | Én række pr. parti i hver kommune i regionen (opgave T4). |
 | Min kommune | Gemmes i browserens localStorage (`valg.minKommune`) | Kan vælges ved søgning; ryddes af brugeren. |
 | Live-simulation | Knappen "Se valgaftens optælling (simulation)" | Samme motor som version C; tal er simuleret. |
-| Storskærm | `#/storskaerm` | Til valgcafé/projektor: vælg kommune øverst. Fire billeder skifter automatisk: mandater i landet, kort, kommunens resultat og "Valgt i …" med alle byrådsmedlemmer (pil-taster, mellemrum = pause, Esc lukker). |
+| Storskærm | `#/storskaerm` | Til valgcafé/projektor: vælg kommune øverst. Fire billeder skifter automatisk: kommunens resultat, "Valgt i …" med alle byrådsmedlemmer og deres personlige stemmer, kortet og mandaterne i alle 98 byråd (pil-taster, mellemrum = pause, Esc lukker). |
 | Øvrige sider | Resultat, kredse, kandidater, data … | Arver D's udseende og deler data og ruter med C. |
 
 **Design (valg.dk-udtryk):** farver og skrifttype er aflæst fra det rigtige valg.dk's stylesheet, så prototypen genkendes: skifergrå #3F5061 (header, knapper), valg-gul #ECE5B7/#DCCE75 (valgfelter), side #F9F9F8, kanter #E4E4E4, grøn #00823E og rød #C33030 til status og demo-gul #FFF4AD til prototype-banneret. Skrifttype: Roboto (se `fonts/LICENSES.md`). Samme komponenter overalt: segmentvælgere, kort med bløde hjørner og partibogstaver i partiets farve.
@@ -87,6 +87,23 @@ Siden har `noindex`, så søgemaskiner ikke bør vise den, men et offentligt lin
 **Tilgængelighed (egne scripttests, ikke en officiel WCAG-audit):** alle felter har navn, klikbare mål er mindst 32×32 px (scriptet tester det, ud over footerlinks), synlig fokus (også på søgefeltet), reduceret bevægelse respekteres, ingen vandret scroll fra 375 til 1440 px, forsiden kan ikke scrolles på skærme over 900 px (mobil har intern scroll i svaret).
 
 UX-gennemgangen med bots, friktionstabel og Dommerens vurdering ligger i `docs/ux-gennemgang-version-d.md`.
+
+### Runde 11 (2. december 2026): rettelser efter testen med den studerende (P03)
+
+Testen 1. december med den studerende (P03, bilag 14.2e) og mødet med produktejeren 24. november (bilag 14.2d) gav disse rettelser i version D (rapportens version B):
+
+| Fund | Rettelse |
+|---|---|
+| Ved folketingsvalg giver kommuner og regioner ikke mening i Hent data; man ser på landsdele, storkredse og opstillingskredse og på kreds- og tillægsmandater (P03 15:00–17:59, 33:23–33:30; produktejeren 17:02–18:30) | **Hent data følger valgtypen.** Ved folketingsvalg, Europa-Parlamentsvalg og folkeafstemninger er trin 2: Hele landet · 3 landsdele · 10 storkredse · Opstillingskredse (kun Folketingsvalg 2026) · 98 kommuner. Regionerne er væk ved disse valg. Folketingsvalg 2026 har kolonnerne *Heraf kredsmandater* og *Heraf tillægsmandater* for landet, landsdelene og storkredsene. Kommunerne har kolonnerne *Landsdel* og *Storkreds* og en forklaring på, at kommunen ikke er et valgniveau. Kommunal- og regionsrådsvalg er uændrede. |
+| Analytikeren vil have rå tal med filtre i toppen; farver er ikke vigtige (P03 27:49–29:06). Excel-filen for hele landet så ikke ud som forventet (1:36–2:16) | **«Excel» i Hent data giver nu et rigtigt regneark (.xlsx)**: fanen *Data* har én række pr. parti og område, filter og fast overskrift, ingen partifarver og kun de kolonner, der har tal. Fanen *Om filen* har kilde og forklaring. CSV er uændret (komma, decimalpunktum). |
+| «Hvorfor står der så mange mandater?» på storskærmen (P03 30:45–30:52); valgcaféen vil se, hvem der er valgt ind (produktejeren 19:48–21:30; P03 30:30–30:37) | **Storskærmen starter med kommunen**: kommunens resultat → «Valgt i …» → kort → «Mandater i alle 98 byråd» (før «Mandater i hele landet»). Er kommunen ikke optalt i simulationen, står der, at navnene kommer, når den er optalt, og hvor mange kommuner der er optalt. |
+| T1: «fik» kan misforstås, fordi byrådets størrelse er fast (P03 21:16–21:28). T4: opgaven nævnte ikke valget (26:15–26:31). P03 undrede sig over SUS-knappen (26:15) | **Testpanelet:** T1 spørger til «mandater der er i alt i Hørsholm Kommunes byråd», T4 nævner Kommunalvalg 2025, og SUS-knappen er fjernet (SUS bruges ikke i rapporten). De forventede svar er uændrede. |
+
+**Ikke ændret (med vilje):** Forsiden kan stadig ikke rulle på store skærme (P03 spurgte «Hvordan ruller jeg på den her?», 2:36). Sammenlign har stadig sin egen side; P03 fandt det i orden (23:42–24:14). Søgefeltet er uændret.
+
+**Bemærk til rapporten:** Testen med deltageren fra VALG-brugergruppen (P02) 7. december bruger denne version, hvis den lægges op før. Så har P02 og P03 testet forskellige versioner, og det skal stå i 5.7 og 9.5. Ret også T1 og T4 i tabel 2 og testguiden (bilag 14.4a).
+
+Automatisk gennemgang efter rettelserne (Playwright, 1440, 1280×663 og 390 px): alle fem valgtyper i Hent data, filerne åbnet og kontrolleret (stemmer summerer til landstallet, 175 = 135 + 40 mandater), T1–T5-vejene, storskærmen med og uden simulation, ingen scriptfejl og ingen vandret scroll. Det er ikke en brugertest.
 
 ### Runde 10 (17. november 2026): Sammenlign i trin efter pilottesten
 
@@ -187,10 +204,10 @@ Testopgaver og forventede svar
 
 | Id | Brugergruppe | Opgave | Forventet svar |
 |---|---|---|---|
-| T1 | Borger | Find ud af, hvor mange mandater Hørsholm Kommune fik ved Kommunalvalg 2025, og hvilket parti der fik flest. | 19 mandater. Parti C (Konservative) fik flest (7). |
+| T1 | Borger | Find ud af, hvor mange mandater der er i alt i Hørsholm Kommunes byråd efter Kommunalvalg 2025, og hvilket parti der fik flest. | 19 mandater. Parti C (Konservative) fik flest (7). |
 | T2 | Journalist/analytiker | Sammenlign mandatfordelingen i Hørsholm og Ishøj, og hent tallene, så du kan åbne dem i et regneark. | Sammenligningssiden Hørsholm vs. Ishøj og en downloadet fil. |
 | T3 | Borger/analytiker | Find ud af, hvilket parti der fik flest mandater i Ishøj, og om partiet fik flere eller færre end ved valget i 2021. | A (Socialdemokratiet), 7 mandater, to færre end 2021 (9). |
-| T4 | Journalist/analytiker | Hent valgtal fra alle kommuner i Region Hovedstaden til et regneark. | Hent data > Udvalgte regioner > Region Hovedstaden, 29 kommuner, download. |
+| T4 | Journalist/analytiker | Du skal bruge valgtal fra Kommunalvalg 2025 for alle kommuner i Region Hovedstaden i et regneark. Hent dem. | Hent data > Kommunalvalg 2025 > Kommunerne i en region > Region Hovedstaden, 29 kommuner, Excel-fil. |
 
 Forslag til succeskriterier: T1 inden for 30 sekunder uden hjælp; T2 når eksport uden hjælp; T3 inden for 60 sekunder. Brug 3–5 deltagere pr. brugergruppe.
 
