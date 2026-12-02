@@ -30,7 +30,20 @@
     const levelOf = id => id === 'land' ? 'land' : sk[id] ? 'storkreds' : byId[id] ? 'kommune' : 'region';
     /* har valget mandater i dette område? (fx ingen ved regionsrådsvalg i en kommune) */
     const hasSeatsHere = (valg, id) => (valg === 'fv' && sk[id]) || seatsAt(valg, levelOf(id));
+    /* runde 11 (test med P03 1.12 og produktejeren 24.11): folketingsvalg, Europa-Parlamentsvalg og folkeafstemninger
+       opgøres i landsdele, storkredse og opstillingskredse – ikke i regioner. Hver kommune ligger i præcis én storkreds,
+       så stemmerne pr. storkreds og landsdel kan summeres fra kommunernes officielle tal. */
+    const LANDSDELE = [
+      { id: 'ld-hovedstaden', name: 'Hovedstaden', sk: ['koebenhavn', 'omegn', 'nordsjaelland', 'bornholm'] },
+      { id: 'ld-sjsyd', name: 'Sjælland-Syddanmark', sk: ['sjaelland', 'fyn', 'sydjylland'] },
+      { id: 'ld-midtnord', name: 'Midtjylland-Nordjylland', sk: ['oestjylland', 'vestjylland', 'nordjylland'] },
+    ];
+    const skOfKom = {}; FV.kredse.forEach(k => k.kom.forEach(id => { skOfKom[id] = k.sk; }));
+    const ldOfSk = {}; LANDSDELE.forEach(l => l.sk.forEach(s => { ldOfSk[s] = l; }));
+    const kredsGeo = v => ['ft', 'ep', 'fa'].includes(typeOf(v));
+    const KREDS_SCOPES = ['land', 'alle-ld', 'alle-sk', 'alle-ok', 'alle-kom'];
     const areaSet = (valg, doing) => {
+      if (doing === 'hente' && kredsGeo(valg)) return KREDS_SCOPES.filter(x => x !== 'alle-ok' || valg === 'fv');
       const base = ['land'].concat(REG.map(r => r.id), komSorted.map(k => k.id));
       if (valg === 'fv' && doing === 'se') return base.concat(FV.storkredse.map(x => x.id));
       return doing === 'hente' ? base.concat(['alle-reg', 'alle-kom']) : base;
@@ -39,6 +52,9 @@
       if (id === 'land') return 'hele landet';
       if (id === 'alle-reg') return 'alle regioner';
       if (id === 'alle-kom') return 'alle 98 kommuner';
+      if (id === 'alle-ld') return 'de 3 landsdele';
+      if (id === 'alle-sk') return 'de 10 storkredse';
+      if (id === 'alle-ok') return 'alle opstillingskredse';
       if (sk[id]) return sk[id].name;
       const a = H.getArea(id); return a ? (a.type === 'kommune' ? a.short : a.label) : id;
     }
@@ -368,6 +384,7 @@
 
     /* ---------- hent data ---------- */
     function exportRows(id, valg, agg) {
+      if (!agg && kredsGeo(valg) && KREDS_SCOPES.includes(id)) return exportKreds(id, valg);
       const out = [];
       const add = (nm, reg, k) => { const m = seatsAt(valg, k.type || 'kommune'); H.partyRows(k, valg).sort((a, b) => b.m - a.m || b.votes - a.votes).forEach(r => out.push([nm, reg, r.p, r.name, r.votes, +r.share.toFixed(2), m ? r.m : '', m && r.d != null ? r.d : '', r.ds == null ? '' : +r.ds.toFixed(2)])); };
       if (id === 'alle-kom') KOM.slice().sort((a, b) => a.name.localeCompare(b.name, 'da')).forEach(k => add(k.name, k.region, k));
@@ -377,6 +394,69 @@
       return out;
     }
     const HEAD = ['Område', 'Region', 'Parti', 'Partinavn', 'Stemmer', 'Andel (%)', 'Mandater', 'Ændring i mandater', 'Ændring i andel (procentpoint)'];
+    /* runde 11: rækker for valg, der opgøres i kredse. Indeks 0–8 som HEAD (forhåndsvisningen bruger dem),
+       9–10 kreds- og tillægsmandater (kun Folketingsvalg 2026), 11 landsdel, 12 storkreds. */
+    function exportKreds(id, valg) {
+      const out = [], pv = ELS[valg].prev, fv = valg === 'fv';
+      const r2 = v => v == null ? '' : +v.toFixed(2);
+      /* stemmer for en liste kommuner, også ved forrige valg, så ændringen i andel kan regnes ud */
+      const add = (name, parent, ld, skName, list, seats) => {
+        const view = { results: { [valg]: Object.assign(H.aggregate(list, valg), { mandates: {} }) } };
+        if (pv) view.results[pv] = Object.assign(H.aggregate(list, pv), { mandates: {} });
+        H.partyRows(view, valg).map(r => Object.assign(r, { s: seats ? seats[r.p] || { m: 0, kreds: '', tillaeg: '' } : null }))
+          .sort((a, b) => (b.s ? b.s.m : 0) - (a.s ? a.s.m : 0) || b.votes - a.votes)
+          .forEach(r => out.push([name, parent, r.p, r.name, r.votes, r2(r.share), r.s ? r.s.m : '', r.s && r.s.d != null ? r.s.d : '', r2(r.ds), r.s ? r.s.kreds : '', r.s ? r.s.tillaeg : '', ld, skName]));
+      };
+      const skSeats = ids => { /* kreds- og tillægsmandater summeret over storkredse (kun Folketingsvalg 2026) */
+        if (!fv) return null; const o = {};
+        ids.forEach(s => { const x = sk[s]; Object.keys(D.parties).forEach(p => { const k = (x.mandates || {})[p] || 0, t = (x.tillaeg || {})[p] || 0; if (!o[p]) o[p] = { m: 0, kreds: 0, tillaeg: 0 }; o[p].m += k + t; o[p].kreds += k; o[p].tillaeg += t; }); });
+        return o;
+      };
+      const komOf = skIds => KOM.filter(k => skIds.includes(skOfKom[k.id]));
+      if (id === 'land') {
+        const land = H.getArea('land'), R = land.results[valg], P = pv ? land.results[pv] : null, hasM = seatsAt(valg, 'land');
+        const seats = hasM ? Object.fromEntries(Object.keys(D.parties).map(p => {
+          const ns = fv ? FV.nationalSeats[p] : null, m = (R.mandates || {})[p] || 0;
+          return [p, { m, kreds: ns ? ns.kreds : '', tillaeg: ns ? ns.tillaeg : '', d: P && Object.keys(P.mandates || {}).length ? m - ((P.mandates || {})[p] || 0) : null }];
+        })) : null;
+        add('Hele landet', '', '', '', KOM, seats);
+      } else if (id === 'alle-ld') LANDSDELE.forEach(l => add(l.name, '', l.name, '', komOf(l.sk), skSeats(l.sk)));
+      else if (id === 'alle-sk') FV.storkredse.forEach(s => add(s.name, ldOfSk[s.id].name, ldOfSk[s.id].name, s.name, komOf([s.id]), skSeats([s.id])));
+      else if (id === 'alle-kom') komSorted.forEach(k => { const s = sk[skOfKom[k.id]]; add(k.name, s.name, ldOfSk[s.id].name, s.name, [k], null); });
+      else if (id === 'alle-ok') FV.kredse.forEach(k => { /* opstillingskredse: forenklet inddeling med opdigtede tal, kun Folketingsvalg 2026 */
+        const s = sk[k.sk], valid = k.valid || Object.values(k.votes).reduce((t, n) => t + n, 0);
+        Object.keys(k.votes).filter(p => k.votes[p] > 0).sort((a, b) => k.votes[b] - k.votes[a])
+          .forEach(p => out.push([k.name, s.name, p, PN(p), k.votes[p], +(k.votes[p] / valid * 100).toFixed(2), '', '', '', '', '', ldOfSk[s.id].name, s.name]));
+      });
+      return out;
+    }
+    /* kolonnerne i filen: [overskrift, indeks i rækken]. Kommunal- og regionsrådsvalg som før; kredsvalg får landsdel og storkreds,
+       og mandatkolonnerne kun, hvor der er mandater (Tesler: tomme kolonner er støj for analytikeren). */
+    function fileCols(valg, id, rows) {
+      if (!kredsGeo(valg) || !KREDS_SCOPES.includes(id)) return HEAD.map((t, i) => [t, i]);
+      const c = [['Område', 0]], anyM = rows.some(r => r[6] !== '');
+      if (['alle-sk', 'alle-ok', 'alle-kom'].includes(id)) c.push(['Landsdel', 11]);
+      if (['alle-ok', 'alle-kom'].includes(id)) c.push(['Storkreds', 12]);
+      c.push([isFA(valg) ? 'Svar' : 'Parti', 2], [isFA(valg) ? 'Svar (tekst)' : 'Partinavn', 3], ['Stemmer', 4], ['Andel (%)', 5]);
+      if (anyM) c.push(['Mandater', 6]);
+      if (anyM && valg === 'fv') c.push(['Heraf kredsmandater', 9], ['Heraf tillægsmandater', 10]);
+      if (anyM && rows.some(r => r[7] !== '')) c.push(['Ændring i mandater', 7]);
+      if (rows.some(r => r[8] !== '')) c.push(['Ændring i andel (procentpoint)', 8]);
+      return c;
+    }
+    /* runde 11: «Excel» i Hent data giver et rigtigt regneark (.xlsx) i stedet for semikolon-CSV.
+       P03 (1.12): analytikeren vil have rå tal med filtre i toppen – farver er ikke vigtige. Derfor: én række pr. parti og område,
+       filter og fast overskrift på fanen «Data», ingen partifarver, og en fane «Om filen» med kilde og forklaring. */
+    function hentWorkbook(head, rows, title, notes) {
+      const C = XLSX.col;
+      const sty = head.map(t => /^Ændring i andel/.test(t) ? 'dpct' : /^Ændring/.test(t) ? 'dint' : /^Andel/.test(t) ? 'pct' : /^Stemmer$|mandater$|^Mandater$/i.test(t) ? 'int' : 'text');
+      const widths = head.map(t => /^(Område|Storkreds|Landsdel|Region)$/.test(t) ? 26 : /^(Parti|Svar)$/.test(t) ? 7 : /navn|tekst/.test(t) ? 30 : /^Ændring/.test(t) ? 15 : 12);
+      const data = { name: 'Data', widths, freeze: 1, tabSelected: true, filter: `A1:${C(head.length - 1)}${rows.length + 1}`, heights: { 0: 32 },
+        rows: [head.map(t => ({ v: t, s: 'headl' }))].concat(rows.map(r => r.map((v, i) => v === '' || v == null ? null : { v, s: sty[i] }))) };
+      const om = { name: 'Om filen', widths: [120], grid: false,
+        rows: [[{ v: title, s: 'title' }], [{ v: `Kilde: Danmarks Statistik. Hentet fra Valg.dk (prototype) ${new Date().toLocaleDateString('da-DK')}.`, s: 'note' }], []].concat(notes.map(t => [{ v: t, s: 'text' }])) };
+      return XLSX.blob([data, om]);
+    }
 
     /* ============================ KORTET (v8) ============================
        Bygger på det skematiske kort i geo.js (som A/B også bruger, derfor uændret)
@@ -572,7 +652,8 @@
         const old = Object.assign({}, ST);
         Object.assign(ST, patch); const prev = ST.valg;
         normalize(ST, changed, old);
-        if (ST.do === 'hente') { if (old.do !== 'hente') hentStage = 0; else if (changed === 'valg') hentStage = Math.max(hentStage, 1); else if (changed === 'omr' || changed === 'fmt') hentStage = 2; }
+        /* runde 11: skifter man til en valgtype med andre niveauer (fx fra kommunalvalg til folketingsvalg), og det valgte niveau findes ikke dér, vælges tallene forfra */
+        if (ST.do === 'hente') { if (old.do !== 'hente') hentStage = 0; else if (changed === 'valg') hentStage = old.omr !== ST.omr ? 1 : Math.max(hentStage, 1); else if (changed === 'omr' || changed === 'fmt') hentStage = 2; }
         if (ST.omr && byId[ST.omr] && changed === 'omr') saveFoc(ST.omr);
         setHash(); log('sentence', JSON.stringify(ST));
         const autoKey = ST.do === 'sammenlign' && old.do === 'sammenlign' ? (old.valg2 !== ST.valg2 && changed !== 'valg2' ? 'valg2' : old.valg !== ST.valg && changed !== 'valg' ? 'valg' : null) : null;
@@ -665,15 +746,32 @@
           drawCompare(); return;
         } else {
           const ids = ST.omr, rows = exportRows(ids, ST.valg), running = ST.valg === 'kv2025' && LIVE.on && LIVE.n < KOM.length;
-          const scope = ids === 'land' ? 'land' : ids === 'alle-reg' ? 'reg' : ids === 'alle-kom' ? 'kom' : ids.startsWith('region-') ? 'regkom' : 'en';
-          const desc = ids === 'land' ? 'én række for hvert parti i hele landet' : ids === 'alle-kom' ? 'én række for hvert parti i hver af de 98 kommuner' : ids === 'alle-reg' ? 'én række for hvert parti i hver af de fem regioner' : scope === 'regkom' ? `én række for hvert parti i hver af de ${H.getArea(ids).kommuner.length} kommuner i ${areaIn(ids)}` : 'én række for hvert parti i ' + areaIn(ids);
+          const kg = kredsGeo(ST.valg), pw = isFA(ST.valg) ? 'svar' : 'parti';
+          const FC = fileCols(ST.valg, ids, rows), fHead = FC.map(x => x[0]), fRows = rows.map(r => FC.map(x => r[x[1]] == null ? '' : r[x[1]]));
+          const scope = ids === 'land' ? 'land' : ids === 'alle-reg' ? 'reg' : ids === 'alle-kom' ? 'kom' : ids === 'alle-ld' ? 'ld' : ids === 'alle-sk' ? 'sk' : ids === 'alle-ok' ? 'ok' : ids.startsWith('region-') ? 'regkom' : 'en';
+          const nOk = FV.kredse.length;
+          const desc = ids === 'land' ? `én række for hvert ${pw} i hele landet` : ids === 'alle-kom' ? `én række for hvert ${pw} i hver af de 98 kommuner` : ids === 'alle-reg' ? 'én række for hvert parti i hver af de fem regioner'
+            : scope === 'ld' ? `én række for hvert ${pw} i hver af de 3 landsdele` : scope === 'sk' ? `én række for hvert ${pw} i hver af de 10 storkredse` : scope === 'ok' ? `én række for hvert parti i hver af de ${nOk} opstillingskredse`
+            : scope === 'regkom' ? `én række for hvert parti i hver af de ${H.getArea(ids).kommuner.length} kommuner i ${areaIn(ids)}` : 'én række for hvert parti i ' + areaIn(ids);
           const stage = hentStage; /* 0: kun valget · 1: + hvilke tal · 2: + format, knap og forhåndsvisning (Kristian: «meget tal på én gang») */
           setLede(stage === 0 ? 'Vælg først, hvilket valg du vil hente tal fra.' : stage === 1 ? `Vælg nu, hvilke tal fra ${lowerFirst(ELNAME[ST.valg])} du vil have.` : `Du får én fil med ${fmtN(rows.length)} rækker: ${desc}.`);
           const refocus = sel => requestAnimationFrame(() => { const f = answer.querySelector(sel); if (f) f.focus(); });
           const opt = (k, t, sub, on, pressed) => sub === '' ? h('button', { type: 'button', 'data-opt': k, 'aria-pressed': String(pressed), onclick: () => { if (!['excel', 'csv'].includes(k)) hentStage = 2; on(); refocus(`[data-opt="${k}"]`); } }, t) : h('button', { type: 'button', class: 'opt', 'data-opt': k, 'aria-pressed': String(pressed), onclick: () => { if (!['excel', 'csv'].includes(k)) hentStage = 2; on(); refocus(`[data-opt="${k}"]`); } }, h('strong', {}, t), h('small', {}, sub));
           const firstReg = REG[REG.findIndex(r => r.id === 'region-hovedstaden')] || REG[0];
-          const TAL = { land: 'Ét samlet tal pr. parti.', reg: 'Ét tal pr. parti pr. region.', kom: 'Ét tal pr. parti pr. kommune – til statistik.', regkom: 'Ét tal pr. parti pr. kommune i regionen.', en: 'Kun tallene for kommunen. Tryk på feltet, og skriv kommunens navn.' };
-          const step1 = h('div', { class: 'seg2 wrap tal', role: 'group', 'aria-label': 'Hvilke tal?' },
+          const fvM = ST.valg === 'fv' ? ', med kreds- og tillægsmandater' : '';
+          const TAL = kg ? {
+            land: `Ét samlet tal pr. ${pw}${fvM}.`, ld: `Ét tal pr. ${pw} pr. landsdel${fvM}.`, sk: `Ét tal pr. ${pw} pr. storkreds${fvM}.`,
+            ok: 'Ét tal pr. parti pr. opstillingskreds. I prototypen er kredsene en forenklet inddeling med opdigtede tal.',
+            kom: `Stemmerne optalt i hver kommune, med storkreds og landsdel. Kommunen er ikke et valgniveau ved ${typeWord(ST.valg)}, så der er ingen mandater.`,
+          } : { land: 'Ét samlet tal pr. parti.', reg: 'Ét tal pr. parti pr. region.', kom: 'Ét tal pr. parti pr. kommune – til statistik.', regkom: 'Ét tal pr. parti pr. kommune i regionen.', en: 'Kun tallene for kommunen. Tryk på feltet, og skriv kommunens navn.' };
+          /* runde 11: ved kredsvalg vælges landsdele, storkredse og opstillingskredse i stedet for regioner (P03 15:58–17:38, produktejeren 17:02–18:30) */
+          const step1 = kg ? h('div', { class: 'seg2 wrap tal', role: 'group', 'aria-label': 'Hvilke tal?' },
+            opt('land', 'Hele landet', '', () => update('omr', { omr: 'land' }), stage > 1 && scope === 'land'),
+            opt('ld', '3 landsdele', '', () => update('omr', { omr: 'alle-ld' }), stage > 1 && scope === 'ld'),
+            opt('sk', '10 storkredse', '', () => update('omr', { omr: 'alle-sk' }), stage > 1 && scope === 'sk'),
+            ST.valg === 'fv' ? opt('ok', 'Opstillingskredse', '', () => update('omr', { omr: 'alle-ok' }), stage > 1 && scope === 'ok') : null,
+            opt('kom', '98 kommuner', '', () => update('omr', { omr: 'alle-kom' }), stage > 1 && scope === 'kom'))
+          : h('div', { class: 'seg2 wrap tal', role: 'group', 'aria-label': 'Hvilke tal?' },
             opt('land', 'Hele landet', '', () => update('omr', { omr: 'land' }), stage > 1 && scope === 'land'),
             opt('reg', '5 regioner', '', () => update('omr', { omr: 'alle-reg' }), stage > 1 && scope === 'reg'),
             opt('kom', '98 kommuner', '', () => update('omr', { omr: 'alle-kom' }), stage > 1 && scope === 'kom'),
@@ -695,14 +793,26 @@
           const step3 = h('div', { class: 'seg2', role: 'group', 'aria-label': 'Hvilket format?' },
             opt('excel', 'Excel', '', () => update('fmt', { fmt: 'excel' }), ST.fmt === 'excel'),
             opt('csv', 'CSV', '', () => update('fmt', { fmt: 'csv' }), ST.fmt === 'csv'));
-          const fmtHint = ST.fmt === 'excel' ? 'Åbner direkte i dansk Excel. Tal fra Danmarks Statistik.' : 'Til R, Python eller SPSS. Tal fra Danmarks Statistik.';
+          const fmtHint = ST.fmt === 'excel' ? 'Regneark (.xlsx) med filtre i første række. Tal fra Danmarks Statistik.' : 'Til R, Python eller SPSS. Tal fra Danmarks Statistik.';
           const stepEl = (n, t, ...kids) => h('section', { class: 'hstep' }, h('h3', {}, h('span', { class: 'hn', 'aria-hidden': 'true' }, String(n)), t), ...kids);
+          const pvName = ELS[ST.valg].prev ? ELNAME[ELS[ST.valg].prev] : null;
+          const fileNotes = [`Fanen «Data» har ${desc}. Brug filtrene i første række til at vælge fx ${pw === 'svar' ? 'et svar' : 'et parti'} eller et område.`,
+            '«Andel (%)» er andelen af de gyldige stemmer i området.']
+            .concat(fHead.includes('Ændring i andel (procentpoint)') && pvName ? [`Ændringerne er målt i forhold til ${pvName}.`] : [])
+            .concat(fHead.includes('Heraf kredsmandater') ? ['Kredsmandaterne fordeles i storkredsene. Tillægsmandaterne udjævner, så partiernes mandater passer med stemmerne på landsplan.'] : [])
+            .concat(kg && scope === 'kom' ? [`Kommunen er ikke et valgniveau ved ${typeWord(ST.valg)}. Stemmerne opgøres i landsdele, storkredse og opstillingskredse, og kolonnerne Landsdel og Storkreds viser, hvor kommunen hører til.`] : [])
+            .concat(scope === 'ok' ? ['Opstillingskredsene er i prototypen en forenklet inddeling, og tallene er opdigtede (fordelt fra kommunernes officielle tal).'] : [])
+            .concat(['Prototype til bachelorprojekt – ikke den officielle Valg.dk.']);
           const btn = h('button', { class: 'dbtn hbtn', type: 'button', disabled: running ? '' : null, onclick: () => {
-            const text = ST.fmt === 'excel' ? csv(HEAD, rows) : csv(HEAD, rows, { sep: ',', dec: '.' });
-            download(`valg-${ids}-${ST.valg}.csv`, text); say.textContent = 'Filen er hentet.'; btn.classList.add('done'); btn.querySelector('.bl').textContent = 'Filen er hentet'; log('hent', ids + ' ' + ST.valg);
-          } }, h('span', { class: 'bl' }, `Hent ${ST.fmt === 'excel' ? 'Excel-filen' : 'CSV-filen'}`), h('span', { class: 'bs' }, `${fmtN(rows.length)} rækker · ${HEAD.length} kolonner`));
+            if (ST.fmt === 'excel') {
+              const fil = `valg-${ids}-${ST.valg}.xlsx`, a = h('a', { href: URL.createObjectURL(hentWorkbook(fHead, fRows, `${ELNAME[ST.valg]}: ${desc}`, fileNotes)), download: fil });
+              document.body.append(a); a.click(); a.remove(); log('export', fil);
+            } else download(`valg-${ids}-${ST.valg}.csv`, csv(fHead, fRows, { sep: ',', dec: '.' }));
+            say.textContent = 'Filen er hentet.'; btn.classList.add('done'); btn.querySelector('.bl').textContent = 'Filen er hentet'; log('hent', ids + ' ' + ST.valg);
+          } }, h('span', { class: 'bl' }, `Hent ${ST.fmt === 'excel' ? 'Excel-filen' : 'CSV-filen'}`), h('span', { class: 'bs' }, `${fmtN(rows.length)} rækker · ${fHead.length} kolonner`));
+          const why1 = kg ? `${TYPES[typeOf(ST.valg)].name} opgøres i landsdele, storkredse og opstillingskredse – ikke i regioner.` : 'Vælg, hvor detaljeret filen skal være.';
           left.append(h('div', { class: 'hent2' }, stepEl(1, 'Hvilket valg?', step2, stage === 0 ? h('p', { class: 'hhint' }, 'Vælg type og derefter år.') : null),
-            stage > 0 ? stepEl(2, 'Hvilke tal?', step1, h('div', { class: 'hrow' }, sub1, h('p', { class: 'hhint' }, stage > 1 ? TAL[scope] : 'Vælg, hvor detaljeret filen skal være.'))) : null,
+            stage > 0 ? stepEl(2, 'Hvilke tal?', step1, h('div', { class: 'hrow' }, sub1, h('p', { class: 'hhint' }, stage > 1 ? TAL[scope] : why1))) : null,
             stage > 1 ? stepEl(3, 'Hvilket format?', h('div', { class: 'hrow' }, step3, btn, h('span', { class: 'hhint' }, fmtHint))) : null,
             stage > 1 && running ? h('p', { class: 'warn-note' }, 'Optællingen kører (simulation). Hent først filen, når den er afsluttet, så den ikke indeholder halve tal.') : null));
           /* det nye trin glider stille frem, så man ser, hvad der kom til */
@@ -741,7 +851,7 @@
           right.append(h('div', { class: 'preview' }, h('p', { class: 'pv-h' }, h('strong', {}, 'Sådan ser filen ud'), ' · ' + cap),
             tot,
             h('div', { class: 'pv-box', tabindex: '0', role: 'region', 'aria-label': 'Forhåndsvisning af filen – kan scrolles' }, table),
-            h('p', { class: 'pv-n' }, `Filen har ${HEAD.length} kolonner: ${HEAD.join(', ')}. Ændring er målt i forhold til forrige valg af samme type.`)));
+            h('p', { class: 'pv-n' }, `Filen har ${fHead.length} kolonner: ${fHead.join(', ')}.` + (fHead.some(t => /^Ændring/.test(t)) ? ' Ændring er målt i forhold til forrige valg af samme type.' : ''))));
         }
         answer.append(lede, grid, strip(A));
         requestAnimationFrame(fitBallot);
@@ -1016,17 +1126,19 @@
       const wantFoc = (q && q.omr && byId[q.omr]) ? q.omr : (loadFoc() || 'horsholm');
       let kom = byId[wantFoc] ? wantFoc : KOM[0].id;
       const reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+      /* runde 11: storskærmen er til valgcaféen i én kommune – derfor kommer kommunen og «Valgt i …» først (produktejeren 19:48–21:30: «hvem bliver valgt ind?»),
+         og landsbilledet hedder «alle 98 byråd», så det samlede antal byrådsmandater ikke forveksles med kommunens (P03 30:45–30:52). */
       const SCENES = [
-        { id: 'mand', t: 'Mandater i hele landet', draw: root => { const R = resultOf('land', 'kv2025'); root.append(sceneHead(R, 'byrådsmandater'), h('div', { class: 'tv-ballot' }, ballot(R.rows.filter(r => r.m).sort((a, b) => b.m - a.m).slice(0, 8), 'mand', 'size', { big: true }))); } },
-        { id: 'kort', t: 'Største parti i hver kommune', draw: root => { const svg = GEO.renderMap({ valg: 'kv2025', metric: 'party', counted: isCounted, onSelect: () => {}, onRegion: () => {} }); root.append(h('div', { class: 'tv-map' }, svg), h('div', { class: 'tv-legend' }, legendKey())); } },
         { id: 'kom', t: () => areaIn(kom), draw: root => { const R = resultOf(kom, 'kv2025'); if (R.pending) root.append(h('p', { class: 'tv-wait' }, areaIn(kom) + ' er ikke optalt endnu …')); else root.append(h('p', { class: 'tv-lede' }, ledeSe(kom, 'kv2025', R)), h('div', { class: 'tv-ballot' }, ballot(R.rows.filter(r => r.m).sort((a, b) => b.m - a.m).slice(0, 8), 'mand', 'size', { big: true }))); } },
         { id: 'valgte', t: () => 'Valgt i ' + areaIn(kom), draw: root => {
-          if (!isCounted(kom)) { root.append(h('p', { class: 'tv-wait' }, areaIn(kom) + ' er ikke optalt endnu …')); return; }
+          if (!isCounted(kom)) { root.append(h('p', { class: 'tv-wait' }, areaIn(kom) + ' er ikke optalt endnu …'), h('p', { class: 'tv-lede' }, `Navnene på de valgte vises her, så snart kommunen er optalt (${LIVE.n} af ${KOM.length} kommuner er optalt).`)); return; }
           const R = resultOf(kom, 'kv2025'), rank = {}; R.rows.slice().sort((a, b) => b.m - a.m).forEach((r, i) => { rank[r.p] = i; });
           const pool = allKV.filter(x => x.elected && x.kom === kom).sort((a, b) => rank[a.p] - rank[b.p] || b.votes - a.votes);
           root.append(h('p', { class: 'tv-lede' }, h('strong', {}, String(pool.length)), ' byrådsmedlemmer, sorteret efter parti og personlige stemmer'),
             h('ol', { class: 'tv-names' + (pool.length > 31 ? ' many' : '') }, pool.map(x => h('li', {}, letter(x.p, 'sm'), h('span', { class: 'nm' }, x.name), h('small', {}, fmtN(x.votes))))));
         } },
+        { id: 'kort', t: 'Største parti i hver kommune', draw: root => { const svg = GEO.renderMap({ valg: 'kv2025', metric: 'party', counted: isCounted, onSelect: () => {}, onRegion: () => {} }); root.append(h('div', { class: 'tv-map' }, svg), h('div', { class: 'tv-legend' }, legendKey())); } },
+        { id: 'mand', t: 'Mandater i alle 98 byråd', draw: root => { const R = resultOf('land', 'kv2025'); root.append(sceneHead(R, 'byrådsmandater i alle 98 kommuner'), h('div', { class: 'tv-ballot' }, ballot(R.rows.filter(r => r.m).sort((a, b) => b.m - a.m).slice(0, 8), 'mand', 'size', { big: true }))); } },
       ];
       function legendKey() { const cnt = {}; KOM.forEach(k => { if (isCounted(k.id)) { const p = H.biggest(k, 'kv2025'); cnt[p] = (cnt[p] || 0) + 1; } }); return Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a]).slice(0, 6).map(p => h('span', { class: 'lg-i' }, letter(p, 'sm'), h('b', {}, String(cnt[p])), h('small', {}, cnt[p] === 1 ? 'kommune' : 'kommuner'))); }
       function sceneHead(R, unit) { return h('p', { class: 'tv-lede' }, h('strong', {}, fmtN(R.seats)), ' ' + unit + (LIVE.on && LIVE.n < KOM.length ? ' fordelt indtil nu' : ' fordelt')); }
