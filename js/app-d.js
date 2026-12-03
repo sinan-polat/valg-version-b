@@ -91,8 +91,9 @@
     /* seneste valg med rigtige datoer vælges automatisk (i dag Kommunalvalg 2025) */
     const yearOf = k => +((String(ELS[k].date || '').match(/\d{4}/) || [0])[0]);
     const LATEST = Object.keys(ELS).sort((a, b) => yearOf(b) - yearOf(a))[0] || 'kv2025';
-    const DEF = { do: 'se', hv: 'mand', omr: 'land', omr2: null, omr3: null, cm: null, valg: LATEST, valg2: null, fmt: 'excel', side: null, sort: 'size', cmp: 'mand' };
+    const DEF = { do: 'se', hv: 'mand', omr: 'land', omr2: null, omr3: null, cm: null, valg: LATEST, valg2: null, fmt: 'excel', side: null, sort: 'size', cmp: 'mand', kort: 'parti', lag: 'kom', kand: 'valgte' };
     const sideOf = st => st.side === 'valgte' && HAS_CAND(st.valg) ? 'valgte' : !hasSeatsHere(st.valg, st.omr) ? 'kort' : (st.side && st.side !== 'valgte' ? st.side : (['ft', 'ep'].includes(typeOf(st.valg)) && st.omr === 'land' ? 'prikker' : 'kort'));
+    const MAPM = ['parti', 'delt', 'frem', 'sluger'];
     let ST = Object.assign({}, DEF);
     let current = null; // { pick }
     /* de nærmeste kommuner (til forslag, når man vælger «Kommuner side om side») */
@@ -132,11 +133,15 @@
       if (!['excel', 'csv'].includes(st.fmt)) st.fmt = 'excel';
       if (st.hv === 'valgte') st.side = 'valgte'; /* gamle links: «de valgte» er nu en fane til højre */
       if (st.side && !['kort', 'prikker', 'valgte'].includes(st.side)) st.side = null;
+      /* runde 12: kortets datapunkt, lag (kommuner/opstillingskredse) og kandidatlisten (kun valgte/alle opstillede) */
+      if (!MAPM.includes(st.kort)) st.kort = 'parti';
+      if (st.lag !== 'ok' || st.valg !== 'fv') st.lag = 'kom';
+      if (st.kand !== 'alle') st.kand = 'valgte';
       return st;
     }
     function fromQuery(q) {
       const st = Object.assign({}, DEF);
-      ['do', 'hv', 'omr', 'omr2', 'omr3', 'cm', 'valg', 'valg2', 'fmt', 'side', 'sort', 'cmp'].forEach(k => { if (q && q[k]) st[k] = q[k]; });
+      ['do', 'hv', 'omr', 'omr2', 'omr3', 'cm', 'valg', 'valg2', 'fmt', 'side', 'sort', 'cmp', 'kort', 'lag', 'kand'].forEach(k => { if (q && q[k]) st[k] = q[k]; });
       return normalize(st);
     }
     function toHash(st) {
@@ -145,10 +150,12 @@
       if (st.do === 'se' && st.hv !== 'mand') p.set('hv', st.hv);
       if (st.do === 'sammenlign') { p.set('cm', st.cm || 'tid'); if (st.cm === 'tid') p.set('valg2', st.valg2); else { p.set('omr2', st.omr2); if (st.omr3) p.set('omr3', st.omr3); } }
       if (st.do === 'hente' && st.fmt !== 'excel') p.set('fmt', st.fmt);
+      if (st.do === 'se') { if (st.kort && st.kort !== 'parti') p.set('kort', st.kort); if (st.lag === 'ok') p.set('lag', 'ok'); if (st.kand === 'alle') p.set('kand', 'alle'); }
       return '#/?' + p.toString();
     }
 
     /* ---------- små byggeklodser ---------- */
+    const TVICON = () => { const sp = h('span', { class: 'tvic', 'aria-hidden': 'true' }); sp.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="4" width="19" height="12.5" rx="1.5"/><path d="M8 20.5h8M12 16.5v4"/></svg>'; return sp; };
     /* valgfelt i sætningen (v9): knap + eget panel med søgning, grupper og tastaturstyring */
     const fold = t => String(t).toLowerCase().replace(/aa/g, 'å').normalize('NFD').replace(/[̀-ͯ]/g, '');
     const cleanT = t => String(t).replace(/\s*\(eksempel\)$/, '');
@@ -466,6 +473,69 @@
     const easeIO = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
     const regOfKom = id => (byId[id] ? GEO.regionId(byId[id]) : null);
     function bigOf(k, valg) { const V = k.results[valg].votes; return Object.keys(V).reduce((x, y) => V[y] > V[x] ? y : x); }
+    /* ---- runde 12: hvad kortet viser (produktejeren, møde 24.11, 16:34–19:15) ----
+       «Største parti» var det eneste datapunkt. Nu vælger man selv: største parti, valgdeltagelse, største fremgang eller stemmesluger.
+       Ved folketingsvalg kan kortet vise opstillingskredsene i stedet for kommunerne (17:02–18:30: «det er faktisk opstillingskredse»). */
+    const DELT_RAMP = ['#E4EEF5', '#B7D1E6', '#7FA9CF', '#4479B0', '#1D4E89'];
+    const okById = Object.fromEntries(FV.kredse.map(k => [k.id, k]));
+    const shareOf = (V, valid, p) => V && valid ? (V[p] || 0) / valid * 100 : 0;
+    const validOf = R => R ? (R.valid || Object.values(R.votes).reduce((t, n) => t + n, 0)) : 0;
+    const topKV = {}; allKV.forEach(x => { if (!topKV[x.kom] || x.votes > topKV[x.kom].votes) topKV[x.kom] = x; });
+    const topOK = {}; allFV.forEach(x => { if (!topOK[x.kreds] || x.votes > topOK[x.kreds].votes) topOK[x.kreds] = x; });
+    const topFVkom = {}; FV.kredse.forEach(kr => kr.kom.forEach(id => { const t = topOK[kr.id]; if (t && (!topFVkom[id] || t.votes > topFVkom[id].votes)) topFVkom[id] = t; }));
+    function mapMetrics(valg, lag) {
+      const pv = ELS[valg].prev, fa = isFA(valg), ok = lag === 'ok';
+      const L = [['parti', fa ? 'Flest stemmer' : 'Største parti']];
+      L.push(['delt', 'Valgdeltagelse']);
+      if (pv && !fa && !ok) L.push(['frem', 'Største fremgang']);
+      if (HAS_CAND(valg)) L.push(['sluger', 'Stemmesluger']);
+      return L;
+    }
+    function mapMetric(valg, kort, lag) {
+      const ok = lag === 'ok', pv = ELS[valg].prev, fa = isFA(valg);
+      if (!mapMetrics(valg, lag).some(x => x[0] === kort)) kort = 'parti';
+      const unit = ok ? 'opstillingskreds' : 'kommune', units = ok ? 'opstillingskredse' : 'kommuner';
+      /* tal for en kommune eller en opstillingskreds */
+      const stat = e => ok ? { V: e.votes, valid: e.valid, turnout: e.turnout } : (() => { const R = e.results[valg]; return { V: R.votes, valid: validOf(R), turnout: R.turnout, P: pv ? e.results[pv] : null }; })();
+      const big = e => { const V = stat(e).V; return Object.keys(V).reduce((x, y) => V[y] > V[x] ? y : x); };
+      const frem = e => { const S0 = stat(e); if (!S0.P) return null; const pvv = validOf(S0.P); let best = null, bv = -1e9; Object.keys(S0.V).forEach(p => { const d = shareOf(S0.V, S0.valid, p) - shareOf(S0.P.votes, pvv, p); if (d > bv) { bv = d; best = p; } }); return best ? { p: best, d: bv } : null; };
+      const top = e => ok ? topOK[e.id] : valg === 'kv2025' ? topKV[e.id] : topFVkom[e.id];
+      const allT = (ok ? FV.kredse.map(k => k.turnout) : KOM.map(k => k.results[valg].turnout)).slice().sort((x, y) => x - y);
+      const edges = [1, 2, 3, 4].map(i => allT[Math.min(allT.length - 1, Math.floor(allT.length * i / 5))]);
+      const bin = t => { const i = edges.findIndex(x => t < x); return i < 0 ? 4 : i; };
+      const pc = p => (D.parties[p] || {}).color || '#888';
+      const M = {
+        parti: { title: fa ? `Flest stemmer i ${unit}n` : `Største parti i ${unit}n`, fill: e => pc(big(e)), key: e => big(e),
+          tip: e => [h('span', { class: 'tp-p' }, letter(big(e), 'sm'), h('span', {}, PN(big(e)))), h('span', { class: 'tp-m' }, `${fmtP(shareOf(stat(e).V, stat(e).valid, big(e)))} af stemmerne`)] },
+        delt: { title: `Valgdeltagelse i ${unit}n`, fill: e => DELT_RAMP[bin(stat(e).turnout)], seq: true,
+          tip: e => [h('span', { class: 'tp-m' }, `Valgdeltagelse ${fmtP(stat(e).turnout)}`)] },
+        frem: { title: `Parti med størst fremgang siden ${pv ? yr(pv) : ''}`, fill: e => { const f = frem(e); return f ? pc(f.p) : '#C9D3DE'; }, key: e => { const f = frem(e); return f && f.p; },
+          tip: e => { const f = frem(e); return f ? [h('span', { class: 'tp-p' }, letter(f.p, 'sm'), h('span', {}, PN(f.p))), h('span', { class: 'tp-m' }, `${sgn(Math.round(f.d * 10) / 10)} procentpoint siden ${yr(pv)}`)] : []; } },
+        sluger: { title: `Kandidaten med flest personlige stemmer`, fill: e => { const t = top(e); return t ? pc(t.p) : '#C9D3DE'; }, key: e => { const t = top(e); return t && t.p; },
+          tip: e => { const t = top(e); return t ? [h('span', { class: 'tp-p' }, letter(t.p, 'sm'), h('span', {}, t.name)), h('span', { class: 'tp-m' }, `${fmtN(t.votes)} personlige stemmer`)] : []; } },
+      }[kort];
+      M.id = kort; M.unit = unit; M.units = units; M.ok = ok;
+      M.legend = ents => {
+        if (M.seq) return [h('span', { class: 'ml-i ml-ramp' }, h('small', {}, fmtP(allT[0], 0)), DELT_RAMP.map(c => h('i', { style: `background:${c}` })), h('small', {}, fmtP(allT[allT.length - 1], 0)))];
+        const cnt = {}; ents.forEach(e => { const p = M.key(e); if (p) cnt[p] = (cnt[p] || 0) + 1; });
+        return Object.keys(cnt).sort((x, y) => cnt[y] - cnt[x]).slice(0, 5).map(p => h('span', { class: 'ml-i', title: `${PN(p)}: ${cnt[p]} ${cnt[p] === 1 ? unit : units}` }, letter(p, 'sm'), h('b', {}, String(cnt[p]))));
+      };
+      return M;
+    }
+    /* opstillingskredsenes placering: en kreds i flere kommuner ligger midt imellem dem; en kommune med flere kredse (fx København) deles i en ring */
+    const okPos = (() => {
+      const o = {}, multi = {};
+      FV.kredse.forEach(kr => { if (kr.kom.length === 1) (multi[kr.kom[0]] = multi[kr.kom[0]] || []).push(kr.id); });
+      FV.kredse.forEach(kr => {
+        const ks = kr.kom.map(id => byId[id]).filter(Boolean), w = ks.reduce((t, k) => t + k.results.fv.electorate, 0) || 1;
+        let x = 0, y = 0; ks.forEach(k => { const [px, py] = GEO.P(k.lat, k.lon), f = k.results.fv.electorate / w; x += px * f; y += py * f; });
+        const sib = kr.kom.length === 1 ? multi[kr.kom[0]] : null;
+        if (sib && sib.length > 1) { const i = sib.indexOf(kr.id), ang = -Math.PI / 2 + i * 2 * Math.PI / sib.length, rr = 4 + sib.length * 1.6; x += Math.cos(ang) * rr; y += Math.sin(ang) * rr; }
+        o[kr.id] = [x, y];
+      });
+      return o;
+    })();
+
     function fancyMap(opts, a, b, cmp) {
       const valg = ST.valg;
       const zoom = cmp ? null : (a && a.startsWith('region-') ? a : (a && byId[a] ? regOfKom(a) : null));
@@ -474,6 +544,19 @@
       svg.querySelectorAll('title').forEach(t => t.remove());
       svg.querySelectorAll('g.reg').forEach(g => { g.setAttribute('fill', '#DCE5E9'); g.setAttribute('stroke', '#9FB1BF'); g.setAttribute('stroke-width', '1'); });
       svg.querySelectorAll('g.reg path[fill]').forEach(p => p.setAttribute('fill', '#DCE5E9'));
+      const mx = opts.mx || null;
+      /* runde 12: opstillingskredse i stedet for kommuner (kun folketingsvalg) */
+      if (mx && mx.ok) {
+        const gB = svg.querySelector('g.bubbles'), NS = 'http://www.w3.org/2000/svg', rs = zoom ? GEO.ZOOM_SCALE : 1, kc = rs * 20 / Math.sqrt(460000);
+        gB.querySelectorAll('circle.bub').forEach(c => c.remove());
+        FV.kredse.slice().sort((x, y) => y.electorate - x.electorate).forEach(kr => {
+          const [x, y] = okPos[kr.id], c = document.createElementNS(NS, 'circle'), dim = zoom && !kr.kom.some(id => regOfKom(id) === zoom);
+          Object.entries({ cx: x.toFixed(1), cy: y.toFixed(1), r: Math.max(2.3 * rs, Math.sqrt(kr.electorate) * kc).toFixed(1), fill: mx.fill(kr), 'fill-opacity': dim ? '.25' : '.9', class: 'bub ok', 'data-id': 'ok:' + kr.id }).forEach(([k, v]) => c.setAttribute(k, v));
+          c.style.cursor = 'pointer'; c.addEventListener('click', e => { e.stopPropagation(); log('map-kreds', kr.id); location.hash = '#/kreds/' + kr.id; });
+          gB.append(c);
+        });
+      }
+      const entOf = id => byId[id] || (id && id.startsWith('ok:') ? okById[id.slice(3)] : null);
       const circles = [...svg.querySelectorAll('circle.bub')];
       circles.forEach(c => { if (c.classList.contains('pending')) { c.setAttribute('fill', '#fff'); c.setAttribute('fill-opacity', '1'); c.setAttribute('stroke', '#B6B5B5'); } else { c.setAttribute('stroke', '#fff'); c.setAttribute('stroke-width', '1'); } });
       const byC = Object.fromEntries(circles.map(c => [c.dataset.id, c]));
@@ -506,7 +589,7 @@
         svg.setAttribute('viewBox', cur.map(n => n.toFixed(2)).join(' '));
       }
       const lblG = document.createElementNS(SVGNS, 'g'); lblG.setAttribute('class', 'klabels'); svg.append(lblG);
-      const lbls = circles.map(c => { const k = byId[c.dataset.id]; if (!k) return null; const t = document.createElementNS(SVGNS, 'text'); t.setAttribute('class', 'klabel'); t.textContent = k.name; lblG.append(t); return { c, k, t, cx: +c.getAttribute('cx'), cy: +c.getAttribute('cy') }; }).filter(Boolean);
+      const lbls = circles.map(c => { const k0 = entOf(c.dataset.id); if (!k0) return null; const k = { id: c.dataset.id, name: k0.name }; const t = document.createElementNS(SVGNS, 'text'); t.setAttribute('class', 'klabel'); t.textContent = k.name; lblG.append(t); return { c, k, t, cx: +c.getAttribute('cx'), cy: +c.getAttribute('cy') }; }).filter(Boolean);
       const scaleNow = () => { const r = svg.getBoundingClientRect(); return r.width && r.height ? Math.min(r.width / cur[2], r.height / cur[3]) : 1; };
       const zoomF = () => FULL[2] / cur[2];
       function paintLabels() {
@@ -566,22 +649,26 @@
       svg.addEventListener('click', e => { if (moved) { e.stopPropagation(); e.preventDefault(); moved = false; } }, true);
       const quick = (t, lab, f, on) => h('button', { type: 'button', class: 'mq', title: lab, 'aria-label': lab, 'aria-pressed': on ? 'true' : 'false', onclick: f }, t);
       const [kx, ky] = GEO.P(55.69, 12.43);
-      wrap.append(h('div', { class: 'mapzoom', role: 'group', 'aria-label': 'Zoom på kortet' }, zin, zout),
-        h('div', { class: 'mapquick', role: 'group', 'aria-label': 'Hurtig zoom' },
+      wrap.append(...[h('div', { class: 'mapzoom', role: 'group', 'aria-label': 'Zoom på kortet' }, zin, zout),
+        opts.trail ? null : h('div', { class: 'mapquick', role: 'group', 'aria-label': 'Hurtig zoom' },
           /* knapperne skifter også området, så tallene til venstre altid passer til kortet (bugrapport 17.11) */
           quick('Region Hovedstaden', 'Vis Region Hovedstaden', () => { log('map-zoom', 'kbh'); if (opts.onRegion) opts.onRegion('region-hovedstaden'); else setVB(kx - 38, ky - 38 * AR, 76); }, (cmp ? b : a) === 'region-hovedstaden'),
-          quick('Hele Danmark', 'Vis hele landet', () => { log('map-zoom', 'alt'); if (opts.onLand) opts.onLand(); else setVB(0, 0, FULL[2]); }, (cmp ? b : a) === 'land')));
+          quick('Hele Danmark', 'Vis hele landet', () => { log('map-zoom', 'alt'); if (opts.onLand) opts.onLand(); else setVB(0, 0, FULL[2]); }, (cmp ? b : a) === 'land'))].filter(Boolean));
       zin.disabled = cur[2] <= MINW + .01; zout.disabled = cur[2] >= FULL[2] - .01; svg.style.touchAction = zoomF() > 1.05 ? 'none' : 'pan-y';
       applyR();
       requestAnimationFrame(() => { applyR(); paintLabels(); });
       if (window.ResizeObserver) { const ro = new ResizeObserver(() => { if (!svg.isConnected) { ro.disconnect(); return; } paintLabels(); }); ro.observe(wrap); }
       circles.forEach(c => {
-        const k = byId[c.dataset.id]; if (!k) return;
+        const k = entOf(c.dataset.id); if (!k) return;
         const show = () => {
-          const pending = c.classList.contains('pending'), R = k.results[valg], p = bigOf(k, valg);
+          const pending = c.classList.contains('pending');
           tip.innerHTML = '';
+          if (mx) tip.append(h('strong', {}, k.name + (mx.ok ? ' (opstillingskreds)' : '')), pending ? h('span', { class: 'tp-m' }, 'Ikke optalt endnu') : mx.tip(k), mx.ok ? h('span', { class: 'tp-m' }, 'Klik for at åbne kredsen') : null);
+          else {
+          const R = k.results[valg], p = bigOf(k, valg);
           tip.append(h('strong', {}, k.name), pending ? h('span', { class: 'tp-m' }, 'Ikke optalt endnu') : h('span', { class: 'tp-p' }, letter(p, 'sm'), h('span', {}, PN(p))),
             !pending && R && isFA(valg) ? h('span', { class: 'tp-m' }, `Ja ${fmtP(R.votes.JA / R.valid * 100)} · nej ${fmtP(R.votes.NEJ / R.valid * 100)}`) : null, !pending && R ? h('span', { class: 'tp-m' }, `Valgdeltagelse ${fmtP(R.turnout)}`) : null);
+          }
           const wr = wrap.getBoundingClientRect(), cr = c.getBoundingClientRect();
           tip.hidden = false;
           const tw = tip.offsetWidth, th = tip.offsetHeight;
@@ -628,6 +715,12 @@
       }
       MS.key = key; MS.vb = newVB; MS.r = newR; MS.counted = counted;
       /* forklaring */
+      if (mx) {
+        const ents = mx.ok ? FV.kredse : KOM.filter(k => counted.has(k.id));
+        const legend2 = h('div', { class: 'maplegend' }, opts.control || h('span', { class: 'ml-t' }, mx.title), mx.legend(ents),
+          h('span', { class: 'ml-s' }, h('i', { class: 'ml-c1' }), h('i', { class: 'ml-c2' }), `størrelse = antal vælgere · klik for at ${mx.ok ? 'åbne kredsen' : 'vælge'}`));
+        return h('div', { class: 'mapbox' }, opts.trail || null, wrap, legend2);
+      }
       const cnt = {}; KOM.forEach(k => { if (counted.has(k.id)) { const p = bigOf(k, valg); cnt[p] = (cnt[p] || 0) + 1; } });
       const legend = h('div', { class: 'maplegend' }, h('span', { class: 'ml-t' }, isFA(valg) ? 'Flest stemmer i kommunen' : 'Største parti i kommunen'),
         Object.keys(cnt).sort((x, y) => cnt[y] - cnt[x]).slice(0, 5).map(p => h('span', { class: 'ml-i', title: PN(p) }, letter(p, 'sm'), h('b', {}, String(cnt[p])))),
@@ -708,6 +801,32 @@
         const cmp = ST.do === 'sammenlign';
         const onKom = id => { log('map', id); if (cmp) update('omr2', { omr2: id }); else update('omr', { omr: id }); };
         const opts = { valg: ST.valg, metric: 'party', borders: true, counted: ST.valg === 'kv2025' ? isCounted : null, onSelect: onKom, onRegion: rid => { log('map', rid); if (cmp) update('omr2', { omr2: rid }); else update('omr', { omr: rid }); }, onLand: () => { log('map', 'land'); if (cmp) update('omr2', { omr2: 'land' }); else update('omr', { omr: 'land' }); } };
+        if (!cmp) {
+          /* runde 12: man vælger selv, hvad kortet viser, og ved folketingsvalg om det er kommuner eller opstillingskredse */
+          const mx = mapMetric(ST.valg, ST.kort, ST.lag);
+          opts.mx = mx; opts.fillOf = k => mx.ok ? null : mx.fill(k);
+          const sel = h('select', { class: 'ml-sel', id: 'mapmetric', 'aria-label': 'Hvad kortet viser' }, mapMetrics(ST.valg, ST.lag).map(([v, t]) => { const o = h('option', { value: v }, t); if (v === mx.id) o.selected = true; return o; }));
+          sel.addEventListener('change', () => { ST.kort = sel.value; log('map-metric', sel.value); setHash(); drawAnswer(); requestAnimationFrame(() => { const f = $('#mapmetric'); if (f) f.focus(); }); });
+          const lagSeg = ST.valg === 'fv' ? h('span', { class: 'ml-lag', role: 'group', 'aria-label': 'Kortets inddeling' }, [['kom', 'Kommuner'], ['ok', 'Opstillingskredse']].map(([v, t]) => h('button', { type: 'button', 'aria-pressed': String(ST.lag === v), onclick: () => { ST.lag = v; if (v === 'ok' && ST.kort === 'frem') ST.kort = 'parti'; log('map-lag', v); setHash(); drawAnswer(); } }, t))) : null;
+          opts.control = h('span', { class: 'ml-ctl' }, h('label', { class: 'ml-t', for: 'mapmetric' }, 'Kortet viser'), sel, lagSeg);
+          /* runde 12: kortet som indgang – fra hele landet over region og kommune ned til afstemningsstedet (produktejeren 12:25–16:28) */
+          const lv = levelOf(ST.omr), regId = lv === 'region' ? ST.omr : lv === 'kommune' ? regOfKom(ST.omr) : null;
+          const step = (t, f, on, lab) => h('button', { type: 'button', class: 'mq', 'aria-current': on ? 'location' : null, 'aria-label': lab || t, onclick: f }, t);
+          const sep = () => h('span', { class: 'mq-sep', 'aria-hidden': 'true' }, '›');
+          const trail = [step('Danmark', opts.onLand, ST.omr === 'land', 'Vis hele landet')];
+          if (lv === 'storkreds') trail.push(sep(), step(sk[ST.omr].name, () => {}, true));
+          if (regId) trail.push(sep(), step(H.getArea(regId).short || H.getArea(regId).label, () => opts.onRegion(regId), lv === 'region', 'Vis ' + H.getArea(regId).label));
+          if (lv === 'kommune') {
+            trail.push(sep(), step(byId[ST.omr].name, () => {}, true));
+            const ar = (byId[ST.omr].results[ST.valg] || {}).areas;
+            if (ar && ar.length) {
+              const as = h('select', { class: 'mq mq-sel', 'aria-label': `Afstemningssteder i ${byId[ST.omr].name}` }, h('option', { value: '' }, `Afstemningssteder (${ar.length})`), ar.map(x => h('option', { value: x.id }, x.name)));
+              as.addEventListener('change', () => { if (as.value) { log('map-afst', ST.omr + '/' + as.value); location.hash = href('/resultat/' + ST.omr + '/' + as.value, { valg: ST.valg }); } });
+              trail.push(sep(), as);
+            }
+          } else if (lv === 'region' || ST.omr === 'land') trail.push(sep(), h('span', { class: 'mq-hint' }, mx.ok ? 'Klik på en kreds' : 'Klik på en kommune'));
+          opts.trail = h('nav', { class: 'mapquick mapdrill', 'aria-label': 'Kortets niveau' }, trail);
+        }
         root.append(fancyMap(opts, ST.omr, cmp ? ST.omr2 : null, cmp), h('p', { class: 'mapnote' }, cmp ? 'Klik på en kommune for at skifte det andet område.' : 'Klik på en kommune eller region for at se dens resultat.'));
       }
       function seatsOf(R) { const seats = []; R.rows.slice().sort((a, b) => b.m - a.m).forEach(r => { for (let i = 0; i < r.m; i++) seats.push({ p: r.p, title: `${r.p} – ${r.name}` }); }); return seats; }
@@ -727,17 +846,26 @@
           else {
             const pv = ELS[ST.valg].prev;
             const cmpPrev = pv ? h('a', { class: 'dbtn small ghost cmpprev', href: toHash({ do: 'sammenlign', omr: ST.omr, valg: ST.valg, omr2: ST.omr, valg2: pv }), onclick: () => log('sammenlign-forrige', ST.omr) }, `Sammenlign med ${yr(pv)}`) : null;
+            /* runde 12: sammenlign med en anden kommune direkte fra resultatet (P03 21:50–22:19: «Kan jeg sammenligne med en anden kommune her?») */
+            const lvS = levelOf(ST.omr);
+            const cmpOther = lvS === 'kommune' || lvS === 'region' ? h('a', { class: 'dbtn small ghost cmpprev', href: `#/?do=sammenlign&cm=${lvS === 'kommune' ? 'kom' : 'reg'}&omr=${ST.omr}&valg=${ST.valg}`, onclick: () => log('sammenlign-anden', ST.omr) }, h('span', { class: 'lg' }, lvS === 'kommune' ? 'Sammenlign med en anden kommune' : 'Sammenlign med en anden region'), h('span', { class: 'sh' }, lvS === 'kommune' ? 'Anden kommune' : 'Anden region')) : null;
+            /* runde 12: tydelig vej til et andet valg (P03 3:56–4:11: «vil se et andet valg end 26 – hvad gør man så?») */
+            const skift = h('button', { type: 'button', class: 'linkbtn skiftvalg', onclick: () => { log('skift-valg', ST.valg); const b = $('#dh1 [data-k="valg"]'); if (b) { b.scrollIntoView({ block: 'nearest' }); b.click(); } } }, 'Skift valg');
             const what = isFA(ST.valg) ? 'Resultatet' : A.hasM ? 'Mandater og stemmer' : 'Stemmer';
             const why = isFA(ST.valg) ? (ELS[ST.valg].question || '') : !A.hasM ? `Ved ${typeWord(ST.valg)} fordeles mandaterne ${typeOf(ST.valg) === 'rv' ? 'i regionerne' : 'for hele landet'}, ikke i ${levelOf(ST.omr) === 'kommune' ? 'den enkelte kommune' : 'den enkelte region'} – derfor ser du stemmerne her.` : '';
             /* sortering sker ved at klikke på kolonneoverskrifterne – én række knapper mindre, så listen kan stå uden scroll */
-            left.append(h('div', { class: 'bcapline' }, h('p', { class: 'bcap' }, h('strong', {}, `${what} ved ${lowerFirst(ELNAME[ST.valg])}`), pv ? ` · ændring siden ${yr(pv)}` : ''), cmpPrev),
+            left.append(h('div', { class: 'bcapline' }, h('p', { class: 'bcap' }, h('strong', {}, `${what} ved ${lowerFirst(ELNAME[ST.valg])}`), pv ? ` · ændring siden ${yr(pv)}` : '', ' · ', skift), h('span', { class: 'cmpbtns' }, cmpPrev, cmpOther)),
               ...(why ? [h('p', { class: 'bcap why' }, why)] : []),
               ballotBoth(A.rows, ST.sort, A.hasM, !!pv));
           }
           {
-            const tabs = h('div', { class: 'seg2', role: 'group', 'aria-label': 'Vis til højre' }, [['kort', 'Kort']].concat(A.hasM ? [['prikker', 'Mandatfordeling']] : [], HAS_CAND(ST.valg) ? [['valgte', 'De valgte']] : []).map(([v, t]) => h('button', { type: 'button', 'aria-pressed': String(sideOf(ST) === v), onclick: () => { ST.side = v; drawAnswer(); } }, t)));
+            const tabs = h('div', { class: 'seg2', role: 'group', 'aria-label': 'Vis til højre' }, [['kort', 'Kort']].concat(A.hasM ? [['prikker', 'Mandatfordeling']] : [], HAS_CAND(ST.valg) ? [['valgte', 'Kandidater']] : []).map(([v, t]) => h('button', { type: 'button', 'aria-pressed': String(sideOf(ST) === v), onclick: () => { ST.side = v; drawAnswer(); } }, t)));
             const host = h('div', { class: 'dview' });
-            if (sideOf(ST) === 'valgte' && !A.pending) host.append(h('p', { class: 'bcap' }, h('strong', {}, `De valgte i ${areaIn(ST.omr)}`), ' · flest personlige stemmer først'), electedList(ST.omr, ST.valg));
+            if (sideOf(ST) === 'valgte' && !A.pending) {
+              /* runde 12: også dem, der stillede op uden at blive valgt (P03 13:23–13:26) */
+              const kSeg = h('div', { class: 'seg2 ksel2', role: 'group', 'aria-label': 'Hvilke kandidater?' }, [['valgte', 'Valgte'], ['alle', 'Alle opstillede']].map(([v, t]) => h('button', { type: 'button', 'aria-pressed': String(ST.kand === v), onclick: () => { ST.kand = v; log('kandidater', v); setHash(); drawAnswer(); } }, t)));
+              host.append(h('div', { class: 'kandhead' }, h('p', { class: 'bcap' }, h('strong', {}, `${ST.kand === 'alle' ? 'Alle opstillede' : 'De valgte'} i ${areaIn(ST.omr)}`), ST.kand === 'alle' ? ' · valgte først' : ' · flest personlige stemmer først'), kSeg), electedList(ST.omr, ST.valg, ST.kand === 'alle'));
+            }
             else if (sideOf(ST) === 'prikker' && !A.pending) host.append(h('div', { class: 'dots' }, hemicycle(seatsOf(A), { label: 'Mandatfordeling: ' + A.rows.filter(r => r.m).sort((a, b) => b.m - a.m).map(r => `${r.p} ${r.m}`).join(', ') })));
             else paintMap(host);
             right.append(h('div', { class: 'ctl right' }, tabs), host);
@@ -806,9 +934,11 @@
           const btn = h('button', { class: 'dbtn hbtn', type: 'button', disabled: running ? '' : null, onclick: () => {
             if (ST.fmt === 'excel') {
               const fil = `valg-${ids}-${ST.valg}.xlsx`, a = h('a', { href: URL.createObjectURL(hentWorkbook(fHead, fRows, `${ELNAME[ST.valg]}: ${desc}`, fileNotes)), download: fil });
-              document.body.append(a); a.click(); a.remove(); log('export', fil);
+              document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); log('export', fil);
             } else download(`valg-${ids}-${ST.valg}.csv`, csv(fHead, fRows, { sep: ',', dec: '.' }));
             say.textContent = 'Filen er hentet.'; btn.classList.add('done'); btn.querySelector('.bl').textContent = 'Filen er hentet'; log('hent', ids + ' ' + ST.valg);
+            /* runde 12: en vej videre, hvis filen ikke åbner (demoen 1.12, 1:49–2:16) */
+            if (ST.fmt === 'excel' && !answer.querySelector('.hfail')) btn.parentNode.after(h('p', { class: 'hhint hfail' }, 'Filen hedder ', h('code', {}, `valg-${ids}-${ST.valg}.xlsx`), ' og ligger i din mappe med overførsler. Åbner den ikke? ', h('button', { type: 'button', class: 'linkbtn skiftvalg', onclick: () => update('fmt', { fmt: 'csv' }) }, 'Hent den som CSV i stedet'), '.'));
           } }, h('span', { class: 'bl' }, `Hent ${ST.fmt === 'excel' ? 'Excel-filen' : 'CSV-filen'}`), h('span', { class: 'bs' }, `${fmtN(rows.length)} rækker · ${fHead.length} kolonner`));
           const why1 = kg ? `${TYPES[typeOf(ST.valg)].name} opgøres i landsdele, storkredse og opstillingskredse – ikke i regioner.` : 'Vælg, hvor detaljeret filen skal være.';
           left.append(h('div', { class: 'hent2' }, stepEl(1, 'Hvilket valg?', step2, stage === 0 ? h('p', { class: 'hhint' }, 'Vælg type og derefter år.') : null),
@@ -1047,6 +1177,7 @@
       /* forsiden må ikke scrolle (feedback 17.11): passer listen ikke, bliver rækkerne tættere – først uden søjler, så mindre skrift */
       function fitBallot() {
         /* runde 10: knækker status-linjen under svaret (knapperne ryger ned på en ny linje), bruges knappernes korte tekster */
+        answer.querySelectorAll('.bcapline').forEach(b => { b.classList.remove('short'); const c = b.querySelector('.cmpbtns'), t = b.firstElementChild; if (c && t && (c.offsetTop > t.offsetTop + 4 || b.scrollWidth > b.clientWidth + 1)) b.classList.add('short'); });
         answer.querySelectorAll('.dstrip').forEach(s => { s.classList.remove('short', 'shorter'); const a = s.querySelector('.acts'), t = s.firstElementChild, wraps = () => a && t && a !== t && a.offsetTop > t.offsetTop + 4; if (wraps()) s.classList.add('short'); if (wraps()) s.classList.add('shorter'); });
         /* Sammenlign: passer tabellen ikke, bliver rækkerne tættere – først lavere rækker, så mindre skrift (kun desktop) */
         answer.querySelectorAll('.cwrap').forEach(w => { w.classList.remove('tight', 'tighter'); if (matchMedia('(max-width:900px)').matches) return; if (w.scrollHeight > w.clientHeight + 1) w.classList.add('tight'); if (w.scrollHeight > w.clientHeight + 1) w.classList.add('tighter'); });
@@ -1067,7 +1198,7 @@
           const q = Math.floor(LIVE.n / total * 4); if (q > liveSay) { liveSay = q; say.textContent = `${LIVE.n} af ${total} kommuner er optalt.`; }
         } else {
           status.append(h('span', { class: 'tag final' }, done ? 'Simulation slut' : 'Endeligt resultat'),
-            h('span', { class: 'st-t' }, ST.do === 'sammenlign' ? 'Afsender: Valg.dk (prototype)' : `Valgdag ${dayDate(ST.valg).toLowerCase()} · Afsender: Valg.dk (prototype)`));
+            h('span', { class: 'st-t' }, ST.do === 'sammenlign' ? '' : `Valgdag ${dayDate(ST.valg).toLowerCase()} · `, h('span', { class: 'src' }, 'Kilde: Danmarks Statistik')));
         }
         const acts = h('div', { class: 'acts' });
         const mk = (t, f, cls) => h('button', { class: 'dbtn small ' + (cls || ''), type: 'button', onclick: f }, t);
@@ -1082,6 +1213,8 @@
             const a = h('a', { href: URL.createObjectURL(cmpWorkbook()), download: fil }); document.body.append(a); a.click(); a.remove(); log('export', fil); say.textContent = 'Filen med sammenligningen er hentet.'; log('hent', 'sammenligning ' + cmpDesc());
           } }, h('span', {}, h('span', { class: 'lg' }, 'Hent sammenligningen (Excel)'), h('span', { class: 'sh' }, 'Hent (Excel)'))));
         }
+        /* runde 12: storskærmen ved kommunens resultat (P03 31:18–31:19: «Jeg skulle lige finde storskærmsknappen») */
+        if (ST.do === 'se' && ST.valg === 'kv2025' && byId[ST.omr]) acts.append(h('a', { class: 'dbtn small ghost tvbtn', href: '#/storskaerm?omr=' + ST.omr, onclick: () => log('storskaerm-fra-resultat', ST.omr) }, TVICON(), h('span', { class: 'lg' }, 'Vis på storskærm'), h('span', { class: 'sh' }, 'Storskærm')));
         if (ST.do === 'se' && !A.pending) {
           const to = sk[ST.omr] ? '#/storkreds/' + ST.omr : H.resultHref(ST.omr, ST.valg);
           const nm = ST.omr === 'land' ? 'hele landet' : areaLabel(ST.omr);
@@ -1091,16 +1224,18 @@
       }
 
       /* ---- valgte ---- */
-      function electedList(id, valg) {
+      function electedList(id, valg, all) {
         let pool;
-        if (valg === 'fv') pool = allFV.filter(x => x.elected && (id === 'land' || x.sk === id));
-        else { const a = H.getArea(id), ids = new Set(a.kommuner.map(k => k.id)); pool = allKV.filter(x => x.elected && ids.has(x.kom) && (valg !== 'kv2025' || isCounted(x.kom))); }
-        pool = pool.sort((a, b) => b.votes - a.votes);
+        const komOK = new Set(valg === 'fv' && byId[id] ? FV.kredse.filter(k => k.kom.includes(id)).map(k => k.id) : []);
+        const regOK = valg === 'fv' && levelOf(id) === 'region' ? new Set(FV.kredse.filter(k => k.kom.some(c => regOfKom(c) === id)).map(k => k.id)) : null;
+        if (valg === 'fv') pool = allFV.filter(x => (all || x.elected) && (id === 'land' || x.sk === id || komOK.has(x.kreds) || (regOK && regOK.has(x.kreds))));
+        else { const a = H.getArea(id), ids = new Set(a.kommuner.map(k => k.id)); pool = allKV.filter(x => (all || x.elected) && ids.has(x.kom) && (valg !== 'kv2025' || isCounted(x.kom))); }
+        pool = pool.sort((a, b) => (all ? b.elected - a.elected : 0) || b.votes - a.votes);
         if (!HAS_CAND(valg)) return h('div', { class: 'empty' }, h('strong', {}, `Ingen kandidatdata for ${ELNAME[valg]}`), h('span', {}, 'Kandidaterne i prototypen hører kun til Kommunalvalg 2025 og Folketingsvalg 2026.'));
         if (!pool.length) return h('div', { class: 'empty' }, h('strong', {}, 'Ingen valgt endnu'), h('span', {}, 'Optællingen er lige begyndt.'));
-        const shown = pool.slice(0, 40);
-        return h('div', { class: 'elected' }, h('ol', { class: 'ballot ev' }, shown.map(x => h('li', { class: 'row' }, letter(x.p),
-          h('span', { class: 'mid' }, h('a', { class: 'pn', href: x.href }, x.name), h('span', { class: 'sub' }, x.t === 'kv' ? `${x.komName} Kommune · ${PN(x.p)}` : `${x.kredsName} · ${PN(x.p)}`)),
+        const shown = pool.slice(0, all ? 120 : 40);
+        return h('div', { class: 'elected' }, h('ol', { class: 'ballot ev' + (all ? ' all' : '') }, shown.map(x => h('li', { class: 'row' + (x.elected ? '' : ' notel') }, letter(x.p),
+          h('span', { class: 'mid' }, h('a', { class: 'pn', href: x.href }, x.name), h('span', { class: 'sub' }, (all ? (x.elected ? 'Valgt · ' : 'Ikke valgt · ') : '') + (x.t === 'kv' ? `${x.komName} Kommune · ${PN(x.p)}` : `${x.kredsName} · ${PN(x.p)}`))),
           h('strong', { class: 'val' }, fmtN(x.votes), h('span', { class: 'unit' }, ' stemmer'))))), pool.length > shown.length ? h('p', { class: 'mapnote' }, `Viser de ${shown.length} med flest stemmer af ${fmtN(pool.length)}. Se alle under «Kandidater og kredse».`) : null);
       }
 
@@ -1130,12 +1265,39 @@
          og landsbilledet hedder «alle 98 byråd», så det samlede antal byrådsmandater ikke forveksles med kommunens (P03 30:45–30:52). */
       const SCENES = [
         { id: 'kom', t: () => areaIn(kom), draw: root => { const R = resultOf(kom, 'kv2025'); if (R.pending) root.append(h('p', { class: 'tv-wait' }, areaIn(kom) + ' er ikke optalt endnu …')); else root.append(h('p', { class: 'tv-lede' }, ledeSe(kom, 'kv2025', R)), h('div', { class: 'tv-ballot' }, ballot(R.rows.filter(r => r.m).sort((a, b) => b.m - a.m).slice(0, 8), 'mand', 'size', { big: true }))); } },
+        /* runde 12: partibobler med navnene på de valgte i stedet for en liste (produktejeren 21:40–23:41).
+           Boblens areal følger partiets mandater, og størrelsen regnes ud fra skærmen, så det virker fra Fanø (15 mandater) til København (55). */
         { id: 'valgte', t: () => 'Valgt i ' + areaIn(kom), draw: root => {
           if (!isCounted(kom)) { root.append(h('p', { class: 'tv-wait' }, areaIn(kom) + ' er ikke optalt endnu …'), h('p', { class: 'tv-lede' }, `Navnene på de valgte vises her, så snart kommunen er optalt (${LIVE.n} af ${KOM.length} kommuner er optalt).`)); return; }
-          const R = resultOf(kom, 'kv2025'), rank = {}; R.rows.slice().sort((a, b) => b.m - a.m).forEach((r, i) => { rank[r.p] = i; });
-          const pool = allKV.filter(x => x.elected && x.kom === kom).sort((a, b) => rank[a.p] - rank[b.p] || b.votes - a.votes);
-          root.append(h('p', { class: 'tv-lede' }, h('strong', {}, String(pool.length)), ' byrådsmedlemmer, sorteret efter parti og personlige stemmer'),
-            h('ol', { class: 'tv-names' + (pool.length > 31 ? ' many' : '') }, pool.map(x => h('li', {}, letter(x.p, 'sm'), h('span', { class: 'nm' }, x.name), h('small', {}, fmtN(x.votes))))));
+          const R = resultOf(kom, 'kv2025');
+          const parties = R.rows.filter(r => r.m > 0).sort((a, b) => b.m - a.m || b.votes - a.votes);
+          const names = p => allKV.filter(x => x.elected && x.kom === kom && x.p === p).sort((a, b) => b.votes - a.votes);
+          const nSeats = parties.reduce((t, r) => t + r.m, 0);
+          const box = h('div', { class: 'tv-bub', role: 'list', 'aria-label': `${nSeats} byrådsmedlemmer fordelt på partier` });
+          const bubs = parties.map(r => { const L = names(r.p), c = D.parties[r.p].color, ink = inkOn(c);
+            const el = h('div', { class: 'bub', role: 'listitem', style: `--pc:${c};--pt:${ink}`, 'aria-label': `${r.name}: ${r.m} ${r.m === 1 ? 'mandat' : 'mandater'} – ${L.map(x => x.name).join(', ')}` },
+              h('div', { class: 'bub-h' }, h('b', {}, D.parties[r.p].answer ? r.p.charAt(0) : r.p), h('span', {}, String(r.m))),
+              h('ol', { class: 'bub-n' }, L.map(x => h('li', {}, x.name))));
+            return { el, m: r.m, L }; });
+          box.append(...bubs.map(b => b.el));
+          root.append(h('p', { class: 'tv-lede tv-lede-s' }, h('strong', {}, String(nSeats)), ' byrådsmedlemmer · boblens størrelse viser partiets mandater'), box);
+          const layout = () => {
+            if (!box.isConnected) return;
+            const W = box.clientWidth, Hh = box.clientHeight; if (!W || !Hh) return;
+            const gap = 14, dmin = Math.min(178, Hh * .34, (W - 14) * .48), dia = (k, m) => Math.max(dmin, k * Math.sqrt(m)), fits = k => { let x = 0, rowH = 0, y = 0; for (const b of bubs) { const d = dia(k, b.m); if (d > Hh || d > W) return false; if (x && x + d > W) { y += rowH + gap; x = 0; rowH = 0; } x += d + gap; rowH = Math.max(rowH, d); } return y + rowH <= Hh; };
+            let lo = 10, hi = 2000; for (let i = 0; i < 30; i++) { const mid = (lo + hi) / 2; if (fits(mid)) lo = mid; else hi = mid; }
+            bubs.forEach(b => {
+              const d = dia(lo, b.m), longest = Math.max(4, ...b.L.map(x => x.name.length));
+              /* én eller to kolonner – det, der giver den største skrift */
+              const f1 = Math.min(d * .72 / (longest * .56), d * .8 / (b.m * 1.18 + 1.9));
+              const f2 = Math.min(d * .37 / (longest * .56), d * .74 / (Math.ceil(b.m / 2) * 1.18 + 1.9));
+              const two = b.m > 3 && f2 > f1 * 1.1, f = Math.max(11, Math.min(30, two ? f2 : f1));
+              Object.assign(b.el.style, { width: d + 'px', height: d + 'px', fontSize: f.toFixed(1) + 'px' });
+              b.el.classList.toggle('two', two);
+            });
+          };
+          requestAnimationFrame(layout);
+          if (window.ResizeObserver) { const ro = new ResizeObserver(() => { if (!box.isConnected) { ro.disconnect(); return; } layout(); }); ro.observe(box); }
         } },
         { id: 'kort', t: 'Største parti i hver kommune', draw: root => { const svg = GEO.renderMap({ valg: 'kv2025', metric: 'party', counted: isCounted, onSelect: () => {}, onRegion: () => {} }); root.append(h('div', { class: 'tv-map' }, svg), h('div', { class: 'tv-legend' }, legendKey())); } },
         { id: 'mand', t: 'Mandater i alle 98 byråd', draw: root => { const R = resultOf('land', 'kv2025'); root.append(sceneHead(R, 'byrådsmandater i alle 98 kommuner'), h('div', { class: 'tv-ballot' }, ballot(R.rows.filter(r => r.m).sort((a, b) => b.m - a.m).slice(0, 8), 'mand', 'size', { big: true }))); } },
@@ -1198,7 +1360,7 @@
         return a;
       }));
     hdrIn.insertBefore(navD, $('.hdr-tools', hdrIn));
-    $('.hdr-tools', hdrIn).prepend(h('a', { class: 'hdr-btn tvlink', href: '#/storskaerm' }, 'Storskærm'));
+    $('.hdr-tools', hdrIn).prepend(h('a', { class: 'hdr-btn tvlink', href: '#/storskaerm', title: 'Vis resultatet på storskærm – til valgcaféen og projektoren' }, TVICON(), 'Storskærm'));
     function markNav() {
       const raw = location.hash.replace(/^#/, '') || '/', path = raw.split('?')[0], seg = path.split('/').filter(Boolean)[0] || '';
       let on = '';

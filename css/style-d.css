@@ -884,3 +884,60 @@ body[data-ver="d"] .slot.cadd:hover{border-color:var(--ink);color:var(--ink)}
   .copt[aria-pressed="true"]{background:var(--ink);color:#fff}
   .copt .ci,.copt .ct{display:none}.copt .cs{display:inline;font:600 13.5px var(--font)}
 }
+
+/* ===================== Runde 12 (3.12): efter testen med P03 (1.12) og mødet med produktejeren (24.11) ===================== */
+/* kortet: vælg datapunkt og inddeling */
+.maplegend .ml-ctl{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap}
+.maplegend .ml-sel{font:500 13px var(--font);color:var(--ink);border:1px solid var(--hair2,#D5D5D5);border-radius:8px;background:#fff;padding:4px 8px;min-height:30px;cursor:pointer}
+.maplegend .ml-sel:focus-visible,.ml-lag button:focus-visible,.mq-sel:focus-visible{outline:3px solid #0F1E3A;outline-offset:2px}
+.ml-lag{display:inline-flex;background:var(--soft,#EEF2F5);border-radius:9px;padding:2px;gap:2px}
+.ml-lag button{border:0;background:transparent;border-radius:7px;padding:4px 9px;font:500 12.5px var(--font);color:var(--muted);cursor:pointer}
+.ml-lag button[aria-pressed="true"]{background:#fff;color:var(--ink);box-shadow:0 1px 2px rgba(15,30,58,.15)}
+.maplegend .ml-ramp{gap:2px}.maplegend .ml-ramp i{display:inline-block;width:16px;height:10px}
+.maplegend .ml-ramp small{font-size:11.5px;margin:0 3px}
+/* kortet som indgang: Danmark › region › kommune › afstemningssted */
+.mapdrill{position:static;align-items:center;gap:4px;max-width:none;margin:0 0 4px;flex:none;flex-wrap:nowrap;overflow:hidden}
+.mapdrill .mq[aria-current]{background:var(--ink);color:#fff;border-color:var(--ink);cursor:default}
+.mapdrill .mq-sep{color:var(--muted);font-size:14px}
+.mapdrill .mq-sel{appearance:auto;padding:0 6px;max-width:190px;min-width:0;flex:0 1 auto}
+.mapdrill .mq-hint{font:400 12.5px var(--font);color:var(--muted);background:rgba(255,255,255,.85);padding:2px 6px;border-radius:6px}
+.dmap2 circle.bub.ok{stroke:#fff;stroke-width:.8}
+/* resultatet: skift valg og sammenlign */
+.linkbtn.skiftvalg{background:none;border:0;padding:0;font:inherit;color:var(--link,#1D4E89);text-decoration:underline;text-underline-offset:2px;cursor:pointer}
+.linkbtn.skiftvalg:hover{text-decoration-thickness:2px}
+.bcapline .cmpbtns{display:inline-flex;gap:6px;flex:none}
+.bcapline .cmpprev .sh,.dstrip .tvbtn .sh{display:none}
+.bcapline.short .cmpprev .lg{display:none}.bcapline.short .cmpprev .sh{display:inline}
+/* kandidater: valgte eller alle opstillede */
+.kandhead{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;flex-wrap:wrap;margin-bottom:4px}
+.kandhead .bcap{margin:0}
+.ksel2 button{font-size:13px;padding:4px 10px}
+.ballot.ev .row.notel .pn{color:var(--muted)}
+.ballot.ev .row.notel .box{opacity:.55}
+/* kilde og storskærm */
+.dstrip .src{white-space:nowrap}
+.tvic{display:inline-flex;margin-right:6px;vertical-align:-3px}
+.dstrip .tvbtn{display:inline-flex;align-items:center}
+.dstrip.short .tvbtn .lg{display:none}.dstrip.short .tvbtn .sh{display:inline}
+body[data-ver="d"] .hdr-btn.tvlink{background:#fff;color:var(--ink);border:1px solid #fff;font-weight:600}
+body[data-ver="d"] .hdr-btn.tvlink:hover{background:#F4EFC9;color:var(--ink)}
+/* storskærm: partibobler med navnene på de valgte */
+.tv-bub{flex:1 1 0;min-height:0;contain:size layout;display:flex;flex-wrap:wrap;align-content:center;align-items:center;justify-content:center;gap:14px;overflow:hidden}
+.tv-bub .bub{flex:none;border-radius:50%;background:var(--pc);color:var(--pt);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;box-shadow:0 0 0 3px rgba(255,255,255,.14);overflow:hidden;font-family:var(--font);line-height:1.18}
+.tv-bub .bub-h{display:flex;align-items:baseline;gap:.35em;font-weight:800;margin-bottom:.25em}
+.tv-bub .bub-h b{font-size:1.35em}.tv-bub .bub-h span{font-size:1em;opacity:.85}
+.tv-bub .bub-n{list-style:none;margin:0;padding:0;font-weight:600;max-width:74%}
+.tv-bub .bub.two .bub-n{columns:2;column-gap:.9em;max-width:80%}
+.tv-bub .bub-n li{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;break-inside:avoid}
+@media (prefers-reduced-motion:no-preference){.tv-bub .bub{animation:bubIn .55s cubic-bezier(.34,1.56,.64,1) backwards}.tv-bub .bub:nth-child(2){animation-delay:.06s}.tv-bub .bub:nth-child(3){animation-delay:.12s}.tv-bub .bub:nth-child(n+4){animation-delay:.18s}}
+@keyframes bubIn{from{transform:scale(.2);opacity:0}to{transform:none;opacity:1}}
+.tv-lede.tv-lede-s{font-size:clamp(18px,2.6vh,28px);margin-bottom:1.2vh}
+.tv-lede.tv-lede-s strong{font-size:1.4em}
+@media (max-width:900px){
+  .dview{height:auto}
+  .mapdrill{margin:0 0 6px;flex-wrap:wrap}
+  .mapdrill .mq-sel{max-width:100%}
+  .mapdrill .mq{min-height:30px;padding:0 10px;font-size:12.5px}
+  .mapbox .mapwrap{position:relative}
+}
+@media (max-width:900px){.tv-bub{flex:none;height:auto;contain:none;overflow:visible;padding:8px 0}}

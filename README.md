@@ -88,6 +88,27 @@ Siden har `noindex`, så søgemaskiner ikke bør vise den, men et offentligt lin
 
 UX-gennemgangen med bots, friktionstabel og Dommerens vurdering ligger i `docs/ux-gennemgang-version-d.md`.
 
+### Runde 12 (3. december 2026): resten af fundene fra P03 (1.12) og produktejeren (24.11)
+
+Runde 11 rettede Hent data, Excel-formatet og storskærmens rækkefølge. Runde 12 tager resten af de fund, der kan bygges i prototypen (bilag 14.2d og 14.2e):
+
+| Fund | Rettelse |
+|---|---|
+| Excel-filen åbnede ikke ved demoen (Sinan 1:49–2:16) | Filerne er kontrolleret (åbner i LibreOffice og openpyxl, gyldig ZIP og XML for alle valgtyper og niveauer). Regnearket har nu **dokumentegenskaber** (docProps), så flere Excel-versioner åbner det uden advarsel. Efter hentning står **filnavnet**, og hvor filen ligger, med et link til at **hente den som CSV i stedet**. |
+| «Vil se et andet valg end 26 – hvad gør man så?» (P03 3:56–4:11) | Over resultatet står **«Skift valg»**, som åbner valgfeltet i overskriften. |
+| «Kan jeg sammenligne med en anden kommune her?» (P03 21:50–22:19) | Ved siden af «Sammenlign med 2021» står **«Sammenlign med en anden kommune»** (eller region). Den åbner Sammenlign med kommunen og valget udfyldt. |
+| «Jeg skulle lige finde storskærmsknappen» (P03 31:18–31:19) | **«Vis på storskærm»** står under resultatet for en kommune (Kommunalvalg 2025) og åbner storskærmen for den kommune. Knappen i headeren er hvid med et skærmikon. |
+| «Kan man se, hvem der stillede op, men ikke blev valgt?» (P03 13:23–13:26) | Fanen «De valgte» hedder nu **«Kandidater»** og har **Valgte · Alle opstillede**. Alle opstillede står med de valgte først og «Ikke valgt» i gråt. |
+| Tallene er fra Danmarks Statistik (Sinan 3:32–3:55) | Statuslinjen under svaret siger **«Kilde: Danmarks Statistik»** i stedet for «Afsender: Valg.dk (prototype)». |
+| «Hvorfor er det lige største parti, der er det vigtige? … valgdeltagelse, størst ændring?» (produktejeren 16:34–19:15) | **«Kortet viser»** under kortet: Største parti · Valgdeltagelse · Største fremgang (siden forrige valg af samme type) · Stemmesluger (kun valg med kandidater). Forklaringen og infoboksen følger valget. Største parti er stadig udgangspunktet, men nu står det, hvad farverne betyder, og man kan skifte. |
+| Kortet som indgang fra hele landet til afstemningsstedet (produktejeren 12:25–16:28) | Over kortet står niveauet: **Danmark › region › kommune › Afstemningssteder**. Klik på et niveau går op; afstemningsstederne åbner siden for det enkelte sted. |
+| «Hvis vi snakker folketingsvalg, så er det faktisk opstillingskredse … de flugter ikke med kommunerne» (produktejeren 17:02–18:30; P03 15:58–16:13) | Ved Folketingsvalg 2026 kan kortet vise **Kommuner eller Opstillingskredse**. En kreds i flere kommuner ligger midt imellem dem, og en kommune med flere kredse (fx København) deles i en ring. Klik åbner kredsen. Kredsene er prototypens forenklede inddeling (96), ikke de 92 rigtige. |
+| «Kunne man gøre det til en visning med bobler for partierne, og inden i boblerne navnene?» – «rigtig forskelligt på Fanø og i København» (produktejeren 21:40–23:41) | Storskærmens «Valgt i …» viser **partibobler**: boblens areal følger partiets mandater, og navnene står inde i boblen med flest personlige stemmer øverst. Størrelsen regnes ud fra skærmen, så det samme billede virker fra Fanø (11 mandater, 4 partier) til København (55 mandater, 11 partier). |
+
+Nye parametre: `kort` (parti/delt/frem/sluger), `lag` (kom/ok, kun `valg=fv`), `kand` (valgte/alle).
+
+Automatisk gennemgang (Playwright, 1440, 1280×663 og 390 px): forsiden for kommune, region og land ved kommunal-, folketings- og folkeafstemning, alle fire datapunkter, begge lag, afstemningssted-, kreds-, sammenlign- og storskærmslinks, Hent data for otte kombinationer (filer åbnet), storskærmen for Fanø, Hørsholm og København, version A–C uændrede. Ingen scriptfejl og ingen vandret scroll. Det er ikke en brugertest.
+
 ### Runde 11 (2. december 2026): rettelser efter testen med den studerende (P03)
 
 Testen 1. december med den studerende (P03, bilag 14.2e) og mødet med produktejeren 24. november (bilag 14.2d) gav disse rettelser i version D (rapportens version B):
