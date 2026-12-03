@@ -135,5 +135,7 @@
     return wrap;
   }
 
-  window.GEO = { renderMap, legend, REGIONS, regionId, ZOOM_SCALE: 0.62, P, W, H };
+  /* runde 13: landmasserne i kortets koordinater, så version D kan tegne kommunerne som flader og prikker (A–C bruger dem ikke) */
+  const LAND = [JUT, ZEA].concat(...Object.values(ISLANDS)).filter((x, i, a) => a.indexOf(x) === i).map(poly => poly.map(p => P(p[0], p[1])));
+  window.GEO = { renderMap, legend, REGIONS, regionId, ZOOM_SCALE: 0.62, P, W, H, LAND };
 })();

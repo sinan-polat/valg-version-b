@@ -91,7 +91,7 @@
     /* seneste valg med rigtige datoer vælges automatisk (i dag Kommunalvalg 2025) */
     const yearOf = k => +((String(ELS[k].date || '').match(/\d{4}/) || [0])[0]);
     const LATEST = Object.keys(ELS).sort((a, b) => yearOf(b) - yearOf(a))[0] || 'kv2025';
-    const DEF = { do: 'se', hv: 'mand', omr: 'land', omr2: null, omr3: null, cm: null, valg: LATEST, valg2: null, fmt: 'excel', side: null, sort: 'size', cmp: 'mand', kort: 'parti', lag: 'kom', kand: 'valgte' };
+    const DEF = { do: 'se', hv: 'mand', omr: 'land', omr2: null, omr3: null, cm: null, valg: LATEST, valg2: null, fmt: 'excel', side: null, sort: 'size', cmp: 'mand', kort: 'parti', lag: 'kom', kand: 'valgte', vis: 'mennesker' };
     const sideOf = st => st.side === 'valgte' && HAS_CAND(st.valg) ? 'valgte' : !hasSeatsHere(st.valg, st.omr) ? 'kort' : (st.side && st.side !== 'valgte' ? st.side : (['ft', 'ep'].includes(typeOf(st.valg)) && st.omr === 'land' ? 'prikker' : 'kort'));
     const MAPM = ['parti', 'delt', 'frem', 'sluger'];
     let ST = Object.assign({}, DEF);
@@ -137,11 +137,12 @@
       if (!MAPM.includes(st.kort)) st.kort = 'parti';
       if (st.lag !== 'ok' || st.valg !== 'fv') st.lag = 'kom';
       if (st.kand !== 'alle') st.kand = 'valgte';
+      if (!['mennesker', 'areal', 'bobler'].includes(st.vis)) st.vis = 'mennesker';
       return st;
     }
     function fromQuery(q) {
       const st = Object.assign({}, DEF);
-      ['do', 'hv', 'omr', 'omr2', 'omr3', 'cm', 'valg', 'valg2', 'fmt', 'side', 'sort', 'cmp', 'kort', 'lag', 'kand'].forEach(k => { if (q && q[k]) st[k] = q[k]; });
+      ['do', 'hv', 'omr', 'omr2', 'omr3', 'cm', 'valg', 'valg2', 'fmt', 'side', 'sort', 'cmp', 'kort', 'lag', 'kand', 'vis'].forEach(k => { if (q && q[k]) st[k] = q[k]; });
       return normalize(st);
     }
     function toHash(st) {
@@ -150,7 +151,7 @@
       if (st.do === 'se' && st.hv !== 'mand') p.set('hv', st.hv);
       if (st.do === 'sammenlign') { p.set('cm', st.cm || 'tid'); if (st.cm === 'tid') p.set('valg2', st.valg2); else { p.set('omr2', st.omr2); if (st.omr3) p.set('omr3', st.omr3); } }
       if (st.do === 'hente' && st.fmt !== 'excel') p.set('fmt', st.fmt);
-      if (st.do === 'se') { if (st.kort && st.kort !== 'parti') p.set('kort', st.kort); if (st.lag === 'ok') p.set('lag', 'ok'); if (st.kand === 'alle') p.set('kand', 'alle'); }
+      if (st.do === 'se') { if (st.kort && st.kort !== 'parti') p.set('kort', st.kort); if (st.lag === 'ok') p.set('lag', 'ok'); if (st.kand === 'alle') p.set('kand', 'alle'); if (st.vis !== 'mennesker') p.set('vis', st.vis); }
       return '#/?' + p.toString();
     }
 
@@ -536,6 +537,137 @@
       return o;
     })();
 
+    /* ============ runde 13: et mere levende kort – «Efter mennesker» og «Efter areal» ============
+       Inspireret af prikkort og flade-kort i datajournalistikken: Fladekortet farver hver kommune (eller opstillingskreds) efter datapunktet,
+       men store flader er ikke mange mennesker. Prikkortet viser én prik pr. 1.000 stemmer i partiets farve, så byerne bliver tætte og landet spredt.
+       Kommunernes flader er ikke de rigtige grænser: Hver kommune får den del af det skematiske kort, der ligger tættest på dens midtpunkt
+       (Voronoi-celler, klippet til landmasserne). */
+    const LANDS = GEO.LAND;
+    const pip = (x, y, poly) => { let c = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const [xi, yi] = poly[i], [xj, yj] = poly[j]; if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) c = !c; } return c; };
+    const boxOf = poly => { let a = 1e9, b = 1e9, c = -1e9, d = -1e9; poly.forEach(([x, y]) => { a = Math.min(a, x); b = Math.min(b, y); c = Math.max(c, x); d = Math.max(d, y); }); return [a, b, c, d]; };
+    const segD = (px, py, [ax, ay], [bx, by]) => { const dx = bx - ax, dy = by - ay, t = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / (dx * dx + dy * dy || 1))); return Math.hypot(px - ax - t * dx, py - ay - t * dy); };
+    const polyD = (x, y, poly) => Math.min(...poly.map((p, i) => segD(x, y, p, poly[(i + 1) % poly.length])));
+    /* halvplan: behold den del af polygonen, der ligger nærmest a (Sutherland–Hodgman) */
+    function clipHalf(poly, a, b) {
+      const nx = b[0] - a[0], ny = b[1] - a[1], m = (a[0] * a[0] + a[1] * a[1] - b[0] * b[0] - b[1] * b[1]) / -2;
+      const f = p => p[0] * nx + p[1] * ny - m, out = [];
+      poly.forEach((p, i) => { const q = poly[(i + 1) % poly.length], fp = f(p), fq = f(q); if (fp <= 0) out.push(p); if ((fp < 0) !== (fq < 0) && fp !== fq) { const t = fp / (fp - fq); out.push([p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]); } });
+      return out;
+    }
+    const rng = seed => () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+    const hashStr = t => { let x = 2166136261; for (let i = 0; i < t.length; i++) x = Math.imul(x ^ t.charCodeAt(i), 16777619); return x >>> 0; };
+    const GEOM = {};
+    function liveGeom(key, sites) {
+      if (GEOM[key]) return GEOM[key];
+      const S = sites.map(s => Object.assign({}, s));
+      S.forEach(s => { let li = LANDS.findIndex(L => pip(s.x, s.y, L)); if (li < 0) { let best = 1e9; LANDS.forEach((L, i) => { const dd = polyD(s.x, s.y, L); if (dd < best) { best = dd; li = i; } }); } s.li = li; });
+      const onLand = LANDS.map((L, i) => S.filter(s => s.li === i));
+      const cells = {};
+      S.forEach(s => { cells[s.id] = { id: s.id, x: s.x, y: s.y, parts: [] }; });
+      LANDS.forEach((L, i) => {
+        const here = onLand[i], bx = boxOf(L);
+        if (!here.length) { /* ø uden et midtpunkt: hører til den nærmeste kommune */
+          const cx = (bx[0] + bx[2]) / 2, cy = (bx[1] + bx[3]) / 2; let o = S[0], dd = 1e9; S.forEach(s => { const q = Math.hypot(s.x - cx, s.y - cy); if (q < dd) { dd = q; o = s; } });
+          cells[o.id].parts.push({ li: i, poly: L, whole: true }); return;
+        }
+        here.forEach(s => {
+          let poly = [[bx[0] - 2, bx[1] - 2], [bx[2] + 2, bx[1] - 2], [bx[2] + 2, bx[3] + 2], [bx[0] - 2, bx[3] + 2]];
+          here.forEach(o => { if (o !== s && poly.length) poly = clipHalf(poly, [s.x, s.y], [o.x, o.y]); });
+          if (poly.length > 2) cells[s.id].parts.push({ li: i, poly, whole: here.length === 1 });
+        });
+      });
+      /* areal: tæl punkter i et gitter, der ligger på land i hver celle */
+      let total = 0;
+      Object.values(cells).forEach(c => { c.area = 0; c.parts.forEach(pt => {
+        const bb = boxOf(pt.poly), L = LANDS[pt.li]; pt.area = 0;
+        for (let x = Math.floor(bb[0]); x <= bb[2]; x += 1) for (let y = Math.floor(bb[1]); y <= bb[3]; y += 1) { const px = x + .5, py = y + .5; if (pip(px, py, L) && (pt.whole || pip(px, py, pt.poly))) pt.area++; }
+        if (!pt.area) pt.area = .3; c.area += pt.area; }); total += c.area; });
+      const g = { cells, total };
+      /* tilfældigt punkt i cellen (på land) – deterministisk pr. kommune */
+      g.points = (id, n, salt) => {
+        const c = cells[id], r = rng(hashStr(id + '|' + salt)), out = [];
+        if (!c || !c.parts.length) return out;
+        const parts = c.parts.map(pt => Object.assign({ bb: boxOf(pt.poly) }, pt)), sum = parts.reduce((t, pt) => t + pt.area, 0);
+        for (let k = 0; k < n; k++) {
+          let u = r() * sum, pt = parts[0]; for (const q of parts) { if (u < q.area) { pt = q; break; } u -= q.area; }
+          let x = c.x, y = c.y;
+          for (let tries = 0; tries < 40; tries++) { const tx = pt.bb[0] + r() * (pt.bb[2] - pt.bb[0]), ty = pt.bb[1] + r() * (pt.bb[3] - pt.bb[1]); if (pip(tx, ty, LANDS[pt.li]) && (pt.whole || pip(tx, ty, pt.poly))) { x = tx; y = ty; break; } }
+          out.push([x, y]);
+        }
+        return out;
+      };
+      return (GEOM[key] = g);
+    }
+    const DOTS_CACHE = {};
+    const PER_DOT = 1000;
+    /* lagets enheder: kommuner eller opstillingskredse, med midtpunkt, stemmer og region */
+    function liveUnits(valg, ok) {
+      if (ok) return FV.kredse.map(kr => ({ id: 'ok:' + kr.id, x: okPos[kr.id][0], y: okPos[kr.id][1], ent: kr, V: kr.votes, valid: kr.valid, reg: kr.kom.map(regOfKom), kom: kr.kom }));
+      return KOM.map(k => { const [x, y] = GEO.P(k.lat, k.lon), R = k.results[valg]; return { id: k.id, x, y, ent: k, V: R.votes, valid: validOf(R), reg: [regOfKom(k.id)], kom: [k.id] }; });
+    }
+    function liveLayer(svg, o) {
+      const { mx, valg, vis, zoom, counted, sel } = o, NS = 'http://www.w3.org/2000/svg', uid = 'lv' + Math.random().toString(36).slice(2, 7);
+      const mk = (tag, at) => { const e = document.createElementNS(NS, tag); for (const k in at) if (at[k] != null) e.setAttribute(k, at[k]); return e; };
+      const units = liveUnits(valg, mx.ok), geom = liveGeom(mx.ok ? 'ok' : 'kom', units.map(u => ({ id: u.id, x: u.x, y: u.y })));
+      const dimU = u => zoom && !u.reg.includes(zoom), isPend = u => !mx.ok && counted && !counted(u.ent.id);
+      const defs = svg.querySelector('defs');
+      LANDS.forEach((L, i) => defs.append(mk('clipPath', { id: uid + 'L' + i }, null)) || null);
+      LANDS.forEach((L, i) => { const cp = defs.querySelector('#' + uid + 'L' + i); cp.append(mk('path', { d: 'M' + L.map(p => p.map(v => v.toFixed(1)).join(',')).join('L') + 'Z' })); });
+      const pathOf = poly => 'M' + poly.map(p => p[0].toFixed(2) + ',' + p[1].toFixed(2)).join('L') + 'Z';
+      const layer = mk('g', { class: 'live ' + vis });
+      const flat = mk('g', { class: 'flat' }), dotsG = mk('g', { class: 'ldots' }), hit = mk('g', { class: 'lhit' }), outl = mk('g', { class: 'lout' });
+      const partEl = (pt, attrs) => { const e = mk('path', Object.assign({ d: pathOf(pt.poly) }, attrs)); if (!pt.whole) e.setAttribute('clip-path', `url(#${uid}L${pt.li})`); return e; };
+      const hitEls = {};
+      units.forEach(u => {
+        const c = geom.cells[u.id]; if (!c) return;
+        const pend = isPend(u), fill = pend ? '#3A4B60' : mx.fill(u.ent), op = dimU(u) ? .28 : 1;
+        if (vis === 'areal') c.parts.forEach(pt => flat.append(partEl(pt, { fill, opacity: op, class: 'lcell' })));
+        const hg = mk('g', { 'data-id': u.id, class: 'lh' }); c.parts.forEach(pt => hg.append(partEl(pt, { fill: 'transparent' }))); hit.append(hg); hitEls[u.id] = hg;
+      });
+      /* prikkerne: én pr. 1.000 stemmer, fordelt på partierne efter deres stemmer */
+      let nDots = 0;
+      const dotsOf = {};
+      if (vis === 'mennesker') {
+        const frag = document.createDocumentFragment();
+        units.forEach(u => {
+          if (isPend(u)) return;
+          const ck = (mx.ok ? 'ok' : 'kom') + '|' + valg + '|' + u.id;
+          let D0 = DOTS_CACHE[ck];
+          if (!D0) {
+            const alloc = Object.keys(u.V).map(p => [p, Math.round(u.V[p] / PER_DOT)]).filter(x => x[1] > 0);
+            const n = alloc.reduce((t, x) => t + x[1], 0), pts = geom.points(u.id, n, valg), r = rng(hashStr('c' + ck));
+            const cols = []; alloc.forEach(([p, m]) => { for (let i = 0; i < m; i++) cols.push(p); });
+            for (let i = cols.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [cols[i], cols[j]] = [cols[j], cols[i]]; }
+            D0 = DOTS_CACHE[ck] = pts.map((p, i) => [p[0], p[1], cols[i]]);
+          }
+          const single = mx.id === 'parti' ? null : mx.fill(u.ent), op = dimU(u) ? .22 : 1;
+          dotsOf[u.id] = D0.length; nDots += D0.length;
+          D0.forEach(([x, y, p]) => frag.append(mk('circle', { cx: x.toFixed(2), cy: y.toFixed(2), r: '1.3', fill: single || (D.parties[p] || {}).color || '#999', 'fill-opacity': op })));
+        });
+        dotsG.append(frag);
+      }
+      if (sel && hitEls[sel]) geom.cells[sel].parts.forEach(pt => outl.append(partEl(pt, { fill: 'none', class: 'lsel' })));
+      layer.append(flat, dotsG, outl, hit);
+      const bub = svg.querySelector('g.bubbles'); bub.before(layer);
+      /* indsigt til bokslen: hvem fylder mest – målt i mennesker eller i areal */
+      const scope = units.filter(u => !dimU(u) && !isPend(u));
+      const vSum = scope.reduce((t, u) => t + u.valid, 0) || 1, aSum = scope.reduce((t, u) => t + (geom.cells[u.id] ? geom.cells[u.id].area : 0), 0) || 1;
+      let target = sel && units.find(u => u.id === sel && !isPend(u));
+      const bigEnough = scope.filter(u => geom.cells[u.id] && geom.cells[u.id].area / aSum >= .01);
+      if (!target && scope.length) target = vis === 'areal' && bigEnough.length ? bigEnough.slice().sort((x, y) => (geom.cells[y.id].area / aSum) / (y.valid / vSum) - (geom.cells[x.id].area / aSum) / (x.valid / vSum))[0] : scope.slice().sort((x, y) => y.valid - x.valid)[0];
+      let callout = null;
+      if (target) {
+        const big = Object.keys(target.V).reduce((x, y) => target.V[y] > target.V[x] ? y : x), aS = geom.cells[target.id].area / aSum * 100, vS = target.valid / vSum * 100;
+        const name = target.ent.name + (mx.ok ? ' (opstillingskreds)' : '');
+        callout = { x: target.x, y: target.y, id: target.id, body: vis === 'areal'
+          ? [h('strong', {}, name), h('span', {}, `fylder ${fmtP(aS)} af ${zoom ? 'regionen' : 'kortet'},`), h('span', {}, `${aS > vS ? 'men har kun' : 'og har'} ${fmtP(vS)} af stemmerne`)]
+          : [h('strong', {}, name), h('span', {}, `${fmtN(target.valid)} stemmer · ${fmtN(dotsOf[target.id] || Math.round(target.valid / PER_DOT))} prikker`), h('span', { class: 'co-p' }, h('i', { style: `background:${(D.parties[big] || {}).color}` }), (isFA(valg) ? 'Flest: ' : 'Størst: ') + PN(big))] };
+      }
+      const hovOn = id => { const e = hitEls[id]; if (!e) return; outl.querySelectorAll('.lhov').forEach(x => x.remove()); geom.cells[id].parts.forEach(pt => outl.append(partEl(pt, { fill: 'none', class: 'lhov' }))); };
+      const hovOff = () => outl.querySelectorAll('.lhov').forEach(x => x.remove());
+      return { layer, dotsG, hitEls, callout, nDots, hovOn, hovOff };
+    }
+
     function fancyMap(opts, a, b, cmp) {
       const valg = ST.valg;
       const zoom = cmp ? null : (a && a.startsWith('region-') ? a : (a && byId[a] ? regOfKom(a) : null));
@@ -572,6 +704,20 @@
         const ring = mkC({ cx: c.getAttribute('cx'), cy: c.getAttribute('cy'), r: (+c.getAttribute('r') + 3).toFixed(1), fill: 'none', stroke: col, 'stroke-width': '2', class: 'selring' });
         ringG.append(ring); marks.push([id, c, ring, col]);
       });
+      /* runde 13: prikker eller flader i stedet for bobler */
+      let LV = null;
+      if (mx && opts.vis && opts.vis !== 'bobler') {
+        svg.classList.add('lv');
+        circles.forEach(c => c.classList.add('ghost'));
+        ringG.style.display = 'none';
+        const selL = mx.ok ? null : (a && byId[a] ? a : null);
+        LV = liveLayer(svg, { mx, valg, vis: opts.vis, zoom, counted: opts.counted, sel: selL });
+        const lvKey = [valg, opts.vis, mx.id, mx.ok, zoom].join('|'); if (MS.lvKey !== lvKey) { LV.layer.classList.add('intro'); MS.lvKey = lvKey; }
+        Object.entries(LV.hitEls).forEach(([id, g]) => { const c = byC[id]; if (!c) return; g.style.cursor = 'pointer';
+          g.addEventListener('mouseenter', () => { c.dispatchEvent(new Event('mouseenter')); LV.hovOn(id); });
+          g.addEventListener('mouseleave', () => { c.dispatchEvent(new Event('mouseleave')); LV.hovOff(); });
+          g.addEventListener('click', e => { e.stopPropagation(); c.dispatchEvent(new MouseEvent('click')); }); });
+      }
       /* infoboks ved hover */
       const wrap = h('div', { class: 'mapwrap' }, svg);
       const tip = h('div', { class: 'maptip', hidden: '' });
@@ -612,7 +758,25 @@
       function applyR() {
         const k = Math.min(1, Math.pow(zoomF(), -.62)), sc = svg.isConnected ? scaleNow() : 0;
         circles.forEach(c => { let r = baseR[c.dataset.id] * k; if (sc) r = Math.max(r, 3.4 / sc); c.setAttribute('r', r.toFixed(2)); });
+        if (LV && LV.dotsG) { const dr = Math.max(.4, 1.3 * Math.pow(zoomF(), -.6)).toFixed(2); if (LV.dr !== dr) { LV.dr = dr; LV.dotsG.querySelectorAll('circle').forEach(d => d.setAttribute('r', dr)); } }
         marks.forEach(([id, c, ring]) => ring.setAttribute('r', (+c.getAttribute('r') + (sc ? 3 / sc : 3 * k)).toFixed(2)));
+      }
+      /* bokslen med en indsigt og en streg ind til stedet (som i mockuppen 4.12) */
+      let co = null, coLine = null;
+      if (LV && LV.callout && !MS.noCo) {
+        co = h('div', { class: 'mapco', role: 'note' }, ...LV.callout.body, h('button', { type: 'button', class: 'co-x', 'aria-label': 'Skjul boksen', title: 'Skjul', onclick: () => { MS.noCo = true; co.remove(); coLine.remove(); log('map-callout', 'skjul'); } }, '×'));
+        coLine = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); coLine.setAttribute('class', 'mapco-ln'); coLine.innerHTML = '<line/><circle r="7"/>';
+        wrap.append(coLine, co);
+      }
+      function placeCo() {
+        if (!co || !co.isConnected || !svg.isConnected) return;
+        const m = svg.getScreenCTM(); if (!m) return;
+        const pt = svg.createSVGPoint(); pt.x = LV.callout.x; pt.y = LV.callout.y; const sp = pt.matrixTransform(m), wr = wrap.getBoundingClientRect(), cr = co.getBoundingClientRect();
+        const tx = sp.x - wr.left, ty = sp.y - wr.top, inView = tx > 0 && ty > 0 && tx < wr.width && ty < wr.height;
+        coLine.setAttribute('width', wr.width); coLine.setAttribute('height', wr.height); coLine.style.display = inView ? '' : 'none';
+        const left = tx > wr.width * .58; co.classList.toggle('left', left); const cr2 = co.getBoundingClientRect();
+        const bx = cr2.left - wr.left, by = cr2.top - wr.top, ex = tx < bx ? bx : bx + cr2.width, ey = by + cr2.height;
+        const [ln, ci] = coLine.children; ln.setAttribute('x1', ex.toFixed(1)); ln.setAttribute('y1', ey.toFixed(1)); ln.setAttribute('x2', tx.toFixed(1)); ln.setAttribute('y2', ty.toFixed(1)); ci.setAttribute('cx', tx.toFixed(1)); ci.setAttribute('cy', ty.toFixed(1));
       }
       const zin = h('button', { type: 'button', class: 'mz', 'aria-label': 'Zoom ind', title: 'Zoom ind', onclick: () => zoomBy(.6) }, '+');
       const zout = h('button', { type: 'button', class: 'mz', 'aria-label': 'Zoom ud', title: 'Zoom ud', onclick: () => zoomBy(1 / .6) }, '−');
@@ -626,7 +790,7 @@
         MS.user = cur.slice(); MS.userKey = ukey; MS.vb = svg.getAttribute('viewBox');
         svg.style.touchAction = zoomF() > 1.05 ? 'none' : 'pan-y';
         zin.disabled = cur[2] <= MINW + .01; zout.disabled = cur[2] >= FULL[2] - .01;
-        applyR(); paintLabels();
+        applyR(); paintLabels(); placeCo();
       }
       const zoomBy = f => setVB(cur[0] + cur[2] * (1 - f) / 2, cur[1] + cur[3] * (1 - f) / 2, cur[2] * f);
       const toSvg = (cx, cy) => { const m = svg.getScreenCTM(); if (!m) return { x: cur[0] + cur[2] / 2, y: cur[1] + cur[3] / 2 }; const p = svg.createSVGPoint(); p.x = cx; p.y = cy; return p.matrixTransform(m.inverse()); };
@@ -656,14 +820,14 @@
           quick('Hele Danmark', 'Vis hele landet', () => { log('map-zoom', 'alt'); if (opts.onLand) opts.onLand(); else setVB(0, 0, FULL[2]); }, (cmp ? b : a) === 'land'))].filter(Boolean));
       zin.disabled = cur[2] <= MINW + .01; zout.disabled = cur[2] >= FULL[2] - .01; svg.style.touchAction = zoomF() > 1.05 ? 'none' : 'pan-y';
       applyR();
-      requestAnimationFrame(() => { applyR(); paintLabels(); });
-      if (window.ResizeObserver) { const ro = new ResizeObserver(() => { if (!svg.isConnected) { ro.disconnect(); return; } paintLabels(); }); ro.observe(wrap); }
+      requestAnimationFrame(() => { applyR(); paintLabels(); placeCo(); });
+      if (window.ResizeObserver) { const ro = new ResizeObserver(() => { if (!svg.isConnected) { ro.disconnect(); return; } paintLabels(); placeCo(); }); ro.observe(wrap); }
       circles.forEach(c => {
         const k = entOf(c.dataset.id); if (!k) return;
         const show = () => {
           const pending = c.classList.contains('pending');
           tip.innerHTML = '';
-          if (mx) tip.append(h('strong', {}, k.name + (mx.ok ? ' (opstillingskreds)' : '')), pending ? h('span', { class: 'tp-m' }, 'Ikke optalt endnu') : mx.tip(k), mx.ok ? h('span', { class: 'tp-m' }, 'Klik for at åbne kredsen') : null);
+          if (mx) tip.append(...[h('strong', {}, k.name + (mx.ok ? ' (opstillingskreds)' : '')), ...(pending ? [h('span', { class: 'tp-m' }, 'Ikke optalt endnu')] : mx.tip(k)), mx.ok ? h('span', { class: 'tp-m' }, 'Klik for at åbne kredsen') : null].filter(Boolean));
           else {
           const R = k.results[valg], p = bigOf(k, valg);
           tip.append(h('strong', {}, k.name), pending ? h('span', { class: 'tp-m' }, 'Ikke optalt endnu') : h('span', { class: 'tp-p' }, letter(p, 'sm'), h('span', {}, PN(p))),
@@ -717,9 +881,12 @@
       /* forklaring */
       if (mx) {
         const ents = mx.ok ? FV.kredse : KOM.filter(k => counted.has(k.id));
-        const legend2 = h('div', { class: 'maplegend' }, opts.control || h('span', { class: 'ml-t' }, mx.title), mx.legend(ents),
-          h('span', { class: 'ml-s' }, h('i', { class: 'ml-c1' }), h('i', { class: 'ml-c2' }), `størrelse = antal vælgere · klik for at ${mx.ok ? 'åbne kredsen' : 'vælge'}`));
-        return h('div', { class: 'mapbox' }, opts.trail || null, wrap, legend2);
+        const vis = opts.vis || 'bobler', dotParty = vis === 'mennesker' && mx.id === 'parti';
+        const note = vis === 'mennesker' ? h('span', { class: 'ml-s' }, h('i', { class: 'ml-dots' }, h('b', { style: 'background:#E4003A' }), h('b', { style: 'background:#2C6FC4' }), h('b', { style: 'background:#E85D9C' })), `1 prik = ${fmtN(PER_DOT)} stemmer${dotParty ? (isFA(valg) ? ', farvet efter svar' : ', farvet efter parti') : ''} · tæt i byerne, spredt på landet`)
+          : vis === 'areal' ? h('span', { class: 'ml-s' }, `Hver ${mx.unit} farvet efter datapunktet · store flader er ikke mange mennesker`)
+          : h('span', { class: 'ml-s' }, h('i', { class: 'ml-c1' }), h('i', { class: 'ml-c2' }), `størrelse = antal vælgere · klik for at ${mx.ok ? 'åbne kredsen' : 'vælge'}`);
+        const legend2 = h('div', { class: 'maplegend' }, opts.control || h('span', { class: 'ml-t' }, mx.title), dotParty ? null : mx.legend(ents), note);
+        return h('div', { class: 'mapbox dark v-' + vis }, opts.trail || null, wrap, legend2);
       }
       const cnt = {}; KOM.forEach(k => { if (counted.has(k.id)) { const p = bigOf(k, valg); cnt[p] = (cnt[p] || 0) + 1; } });
       const legend = h('div', { class: 'maplegend' }, h('span', { class: 'ml-t' }, isFA(valg) ? 'Flest stemmer i kommunen' : 'Største parti i kommunen'),
@@ -804,8 +971,8 @@
         if (!cmp) {
           /* runde 12: man vælger selv, hvad kortet viser, og ved folketingsvalg om det er kommuner eller opstillingskredse */
           const mx = mapMetric(ST.valg, ST.kort, ST.lag);
-          opts.mx = mx; opts.fillOf = k => mx.ok ? null : mx.fill(k);
-          const sel = h('select', { class: 'ml-sel', id: 'mapmetric', 'aria-label': 'Hvad kortet viser' }, mapMetrics(ST.valg, ST.lag).map(([v, t]) => { const o = h('option', { value: v }, t); if (v === mx.id) o.selected = true; return o; }));
+          opts.mx = mx; opts.fillOf = k => mx.ok ? null : mx.fill(k); opts.vis = ST.vis;
+          const sel = h('select', { class: 'ml-sel', id: 'mapmetric', 'aria-label': 'Hvad kortet viser' }, mapMetrics(ST.valg, ST.lag).map(([v, t]) => { const o = h('option', { value: v }, v === 'parti' && ST.vis === 'mennesker' ? (isFA(ST.valg) ? 'Ja- og nej-stemmer' : 'Partiernes stemmer') : t); if (v === mx.id) o.selected = true; return o; }));
           sel.addEventListener('change', () => { ST.kort = sel.value; log('map-metric', sel.value); setHash(); drawAnswer(); requestAnimationFrame(() => { const f = $('#mapmetric'); if (f) f.focus(); }); });
           const lagSeg = ST.valg === 'fv' ? h('span', { class: 'ml-lag', role: 'group', 'aria-label': 'Kortets inddeling' }, [['kom', 'Kommuner'], ['ok', 'Opstillingskredse']].map(([v, t]) => h('button', { type: 'button', 'aria-pressed': String(ST.lag === v), onclick: () => { ST.lag = v; if (v === 'ok' && ST.kort === 'frem') ST.kort = 'parti'; log('map-lag', v); setHash(); drawAnswer(); } }, t))) : null;
           opts.control = h('span', { class: 'ml-ctl' }, h('label', { class: 'ml-t', for: 'mapmetric' }, 'Kortet viser'), sel, lagSeg);
@@ -825,7 +992,11 @@
               trail.push(sep(), as);
             }
           } else if (lv === 'region' || ST.omr === 'land') trail.push(sep(), h('span', { class: 'mq-hint' }, mx.ok ? 'Klik på en kreds' : 'Klik på en kommune'));
-          opts.trail = h('nav', { class: 'mapquick mapdrill', 'aria-label': 'Kortets niveau' }, trail);
+          /* runde 13: tre måder at se kortet på */
+          const visSeg = h('div', { class: 'mapvis', role: 'group', 'aria-label': 'Vis kortet' }, [['mennesker', 'Efter mennesker', 'Mennesker', 'Én prik pr. 1.000 stemmer'], ['areal', 'Efter areal', 'Areal', 'Hver kommune som en flade'], ['bobler', 'Bobler', 'Bobler', 'Én boble pr. kommune, størrelse efter vælgere']].map(([v, t, sh, tt]) => h('button', { type: 'button', title: tt, 'aria-pressed': String(ST.vis === v), onclick: () => { if (ST.vis === v) return; ST.vis = v; log('map-vis', v); setHash(); drawAnswer(); } }, h('span', { class: 'lg' }, t), h('span', { class: 'sh' }, sh))));
+          const drillNav = h('nav', { class: 'mapquick mapdrill', 'aria-label': 'Kortets niveau' }, trail);
+          opts.trail = h('div', { class: 'maptop' }, visSeg, drillNav);
+          requestAnimationFrame(() => { drillNav.scrollLeft = drillNav.scrollWidth; });
         }
         root.append(fancyMap(opts, ST.omr, cmp ? ST.omr2 : null, cmp), h('p', { class: 'mapnote' }, cmp ? 'Klik på en kommune for at skifte det andet område.' : 'Klik på en kommune eller region for at se dens resultat.'));
       }

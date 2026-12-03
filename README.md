@@ -88,6 +88,18 @@ Siden har `noindex`, så søgemaskiner ikke bør vise den, men et offentligt lin
 
 UX-gennemgangen med bots, friktionstabel og Dommerens vurdering ligger i `docs/ux-gennemgang-version-d.md`.
 
+### Runde 13 (4. december 2026): et mere levende kort
+
+Kortet ligger nu i et mørkt panel og kan vises på tre måder (`vis`):
+
+* **Efter mennesker** (standard): én prik pr. 1.000 gyldige stemmer, fordelt på partierne efter deres stemmer og farvet efter parti. Byerne bliver tætte, og landet bliver spredt, så kortet ikke bliver «helt rødt», blot fordi ét parti er størst i de fleste kommuner (produktejeren, møde 24.11, 12:25–16:28). Vælger man et andet datapunkt, får prikkerne kommunens farve for det datapunkt.
+* **Efter areal**: hver kommune (eller opstillingskreds ved Folketingsvalg 2026) er en flade farvet efter datapunktet. Fladerne er ikke de rigtige grænser, men den del af det skematiske kort, der ligger nærmest kommunens midtpunkt (Voronoi-celler klippet til landmasserne). Store flader er ikke mange mennesker.
+* **Bobler**: det hidtidige kort.
+
+En boks med en streg ind til stedet giver en indsigt: Efter mennesker viser den valgte kommune (eller den med flest stemmer) med stemmer, prikker og største parti. Efter areal viser den kommune, der fylder mest på kortet i forhold til sine stemmer (fx «fylder 2,6 % af kortet, men har kun 0,5 % af stemmerne»). Boksen kan lukkes med ×. Hover og klik virker på fladerne i begge visninger, og under valgaftens simulation fyldes kortet op med prikker, efterhånden som kommunerne bliver talt op.
+
+Teknik: `js/geo.js` eksporterer landmasserne (`GEO.LAND`); cellerne, arealerne og prikkernes placering regnes én gang i browseren (ca. 3.200 prikker ved Kommunalvalg 2025) og er de samme hver gang (fast frø pr. kommune). A–C bruger ikke de nye data.
+
 ### Runde 12 (3. december 2026): resten af fundene fra P03 (1.12) og produktejeren (24.11)
 
 Runde 11 rettede Hent data, Excel-formatet og storskærmens rækkefølge. Runde 12 tager resten af de fund, der kan bygges i prototypen (bilag 14.2d og 14.2e):

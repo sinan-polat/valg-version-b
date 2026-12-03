@@ -941,3 +941,74 @@ body[data-ver="d"] .hdr-btn.tvlink:hover{background:#F4EFC9;color:var(--ink)}
   .mapbox .mapwrap{position:relative}
 }
 @media (max-width:900px){.tv-bub{flex:none;height:auto;contain:none;overflow:visible;padding:8px 0}}
+
+/* ===================== Runde 13 (4.12): et mere levende kort – mørkt panel, prikker og flader ===================== */
+.mapbox.dark{background:#0E1A2B;border-radius:14px;padding:10px 12px 8px;color:#D6DEE8;gap:6px}
+.mapbox.dark .maptop{display:flex;align-items:center;gap:8px 10px;flex-wrap:wrap;flex:none}
+.mapvis{display:inline-flex;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);border-radius:999px;padding:3px;gap:2px;flex:none}
+.mapvis button{border:0;background:transparent;color:#C9D3DF;border-radius:999px;padding:5px 12px;font:500 13px var(--font);cursor:pointer;min-height:30px}
+.mapvis button:hover{color:#fff}
+.mapvis button[aria-pressed="true"]{background:#F4F6F8;color:#0E1A2B}
+.mapvis button:focus-visible{outline:3px solid #F2E9A6;outline-offset:2px}
+.mapbox.dark .mapdrill{margin:0;flex:1 1 auto;min-width:0}
+.mapbox.dark .mapdrill .mq{background:transparent;border-color:rgba(255,255,255,.22);color:#D6DEE8;min-height:28px;padding:0 9px;font-size:12.5px}
+.mapbox.dark .mapdrill .mq:hover{background:rgba(255,255,255,.08)}
+.mapbox.dark .mapdrill .mq[aria-current]{background:#F4F6F8;color:#0E1A2B;border-color:#F4F6F8}
+.mapbox.dark .mapdrill .mq-sel{background:#0E1A2B;color:#D6DEE8}
+.mapbox.dark .mapdrill .mq-sep{color:#6F8196}
+.mapbox.dark .mapdrill .mq-hint{background:transparent;color:#8FA0B3;padding:0}
+.mapbox.dark .mapzoom{top:auto;bottom:6px}
+.mapbox.dark .mapzoom .mz{background:rgba(14,26,43,.85);border-color:rgba(255,255,255,.25);color:#E6ECF2}
+.mapbox.dark .mapzoom .mz:hover:not(:disabled){background:#1C2B40}
+.mapbox.dark .maplegend{color:#9FB0C2}
+.mapbox.dark .maplegend .ml-t,.mapbox.dark .maplegend .ml-i b{color:#E6ECF2}
+.mapbox.dark .maplegend .ml-sel{background:#0E1A2B;color:#E6ECF2;border-color:rgba(255,255,255,.25)}
+.mapbox.dark .ml-lag{background:rgba(255,255,255,.07)}
+.mapbox.dark .ml-lag button{color:#9FB0C2}.mapbox.dark .ml-lag button[aria-pressed="true"]{background:#F4F6F8;color:#0E1A2B}
+.mapbox.dark .ml-c1,.mapbox.dark .ml-c2{background:#6F8196}
+.ml-dots{display:inline-flex;gap:3px;margin-right:5px}.ml-dots b{width:6px;height:6px;border-radius:50%;display:inline-block}
+/* kortet på mørk bund */
+.mapbox.dark .dmap2 g.reg,.mapbox.dark .dmap2 g.reg path[fill]{fill:#1A2940}
+.mapbox.dark .dmap2 g.reg{stroke:#2F4462}
+.mapbox.dark .dmap2 g.reg:hover{fill:#203250}
+.mapbox.dark .dmap2 .borders path{stroke:#3B5274}
+.mapbox.dark .dmap2 .rlabel{fill:#8FA0B3;stroke:#0E1A2B}
+.mapbox.dark .dmap2 .klabel{fill:#E6ECF2;stroke:#0E1A2B}
+.mapbox.dark .dmap2 .klabel.sel{fill:#fff}
+.mapbox.dark .dmap2 .bub:not(.ghost){stroke:#0E1A2B}
+.dmap2 .bub.ghost{opacity:0!important;pointer-events:none}
+.dmap2.lv .lcell{stroke:#0E1A2B;stroke-width:.7}
+.dmap2.lv .lsel{stroke:#fff;stroke-width:2.2}
+.dmap2.lv .lhov{stroke:#F2E9A6;stroke-width:1.6}
+.dmap2.lv .lout{pointer-events:none}
+.dmap2.lv .ldots{pointer-events:none}
+.dmap2.lv .ldots circle{vector-effect:none}
+.mapbox.dark .maptip{background:#F4F6F8;color:#0E1A2B}
+.mapbox.dark .maptip .tp-m{color:#46536B}
+/* bokslen med indsigt */
+.mapco{position:absolute;top:8px;right:8px;z-index:4;max-width:min(230px,46%);background:rgba(14,26,43,.92);border:1px solid rgba(255,255,255,.22);border-radius:10px;padding:10px 26px 10px 12px;display:flex;flex-direction:column;gap:3px;font:400 12.5px/1.35 var(--font);color:#C9D3DF;box-shadow:0 8px 24px rgba(0,0,0,.3)}
+.mapco strong{color:#fff;font-size:14px;font-weight:700}
+.mapco .co-p{display:flex;align-items:center;gap:6px;margin-top:3px;color:#E6ECF2}
+.mapco .co-p i{width:9px;height:9px;border-radius:50%;display:inline-block}
+.mapco .co-x{position:absolute;top:4px;right:4px;width:24px;height:24px;border:0;background:transparent;color:#8FA0B3;font:400 17px/1 var(--font);cursor:pointer;border-radius:6px}
+.mapco .co-x:hover{color:#fff;background:rgba(255,255,255,.08)}
+.mapco-ln{position:absolute;left:0;top:0;pointer-events:none;z-index:3;overflow:visible}
+.mapco-ln line{stroke:rgba(255,255,255,.55);stroke-width:1}
+.mapco-ln circle{fill:none;stroke:#fff;stroke-width:1.6}
+@media (prefers-reduced-motion:no-preference){.dmap2.lv .live.intro{animation:lvIn .6s ease-out}}
+@keyframes lvIn{from{opacity:0}to{opacity:1}}
+@media (max-width:900px){.mapbox.dark{padding:8px}.mapco{max-width:60%;font-size:12px}}
+.mapbox.dark .mapzoom{right:auto;left:6px;bottom:6px}
+.mapbox.dark.v-mennesker .dmap2 .rlabel{display:none}
+.mapbox.dark.v-areal .dmap2 .rlabel{fill:#fff;stroke:#0E1A2B;opacity:.85}
+.mapco.left{right:auto;left:8px}
+.mapvis .sh{display:none}
+@media (max-width:1400px),(max-height:780px){.mapvis .lg{display:none}.mapvis .sh{display:inline}.mapvis button{padding:4px 10px}}
+@media (min-width:901px){.mapbox.dark .maptop{flex-wrap:nowrap}.mapbox.dark .mapdrill{overflow-x:auto;scrollbar-width:none}.mapbox.dark .mapdrill::-webkit-scrollbar{display:none}}
+@media (min-width:901px) and (max-height:780px){
+  .mapbox.dark{padding:6px 8px;gap:4px}
+  .mapbox.dark .maplegend .ml-s{display:none}
+  .mapco{padding:6px 22px 6px 9px;font-size:11.5px;max-width:190px}.mapco strong{font-size:12.5px}
+}
+@media (min-width:901px) and (max-height:700px){.mapco,.mapco-ln{display:none}}
+.mapbox.dark .mapdrill .mq-sel{flex:none;max-width:none}.mapbox.dark .mapdrill>*{flex:none}
