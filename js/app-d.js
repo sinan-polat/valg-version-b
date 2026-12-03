@@ -92,7 +92,7 @@
     const yearOf = k => +((String(ELS[k].date || '').match(/\d{4}/) || [0])[0]);
     const LATEST = Object.keys(ELS).sort((a, b) => yearOf(b) - yearOf(a))[0] || 'kv2025';
     const DEF = { do: 'se', hv: 'mand', omr: 'land', omr2: null, omr3: null, cm: null, valg: LATEST, valg2: null, fmt: 'excel', side: null, sort: 'size', cmp: 'mand', kort: 'parti', lag: 'kom', kand: 'valgte', vis: 'mennesker' };
-    const sideOf = st => st.side === 'valgte' && HAS_CAND(st.valg) ? 'valgte' : !hasSeatsHere(st.valg, st.omr) ? 'kort' : (st.side && st.side !== 'valgte' ? st.side : (['ft', 'ep'].includes(typeOf(st.valg)) && st.omr === 'land' ? 'prikker' : 'kort'));
+    const sideOf = st => st.side === 'valgte' && HAS_CAND(st.valg) ? 'valgte' : !hasSeatsHere(st.valg, st.omr) ? 'kort' : (st.side && st.side !== 'valgte' ? st.side : 'kort'); /* runde 13: kortet er altid udgangspunktet – mandatfordelingen er en fane */
     const MAPM = ['parti', 'delt', 'frem', 'sluger'];
     let ST = Object.assign({}, DEF);
     let current = null; // { pick }
@@ -774,8 +774,10 @@
         const pt = svg.createSVGPoint(); pt.x = LV.callout.x; pt.y = LV.callout.y; const sp = pt.matrixTransform(m), wr = wrap.getBoundingClientRect(), cr = co.getBoundingClientRect();
         const tx = sp.x - wr.left, ty = sp.y - wr.top, inView = tx > 0 && ty > 0 && tx < wr.width && ty < wr.height;
         coLine.setAttribute('width', wr.width); coLine.setAttribute('height', wr.height); coLine.style.display = inView ? '' : 'none';
-        const left = tx > wr.width * .58; co.classList.toggle('left', left); const cr2 = co.getBoundingClientRect();
-        const bx = cr2.left - wr.left, by = cr2.top - wr.top, ex = tx < bx ? bx : bx + cr2.width, ey = by + cr2.height;
+        /* bokslen står i det øverste hjørne, der er længst fra stedet, så den ikke dækker det */
+        let left = tx > wr.width / 2; co.classList.toggle('left', left); let cr2 = co.getBoundingClientRect();
+        if (sp.x > cr2.left - 6 && sp.x < cr2.right + 6 && sp.y > cr2.top - 6 && sp.y < cr2.bottom + 6) { left = !left; co.classList.toggle('left', left); cr2 = co.getBoundingClientRect(); }
+        const bx = cr2.left - wr.left, by = cr2.top - wr.top, ex = tx < bx ? bx : bx + cr2.width, ey = ty < by ? by : by + cr2.height;
         const [ln, ci] = coLine.children; ln.setAttribute('x1', ex.toFixed(1)); ln.setAttribute('y1', ey.toFixed(1)); ln.setAttribute('x2', tx.toFixed(1)); ln.setAttribute('y2', ty.toFixed(1)); ci.setAttribute('cx', tx.toFixed(1)); ci.setAttribute('cy', ty.toFixed(1));
       }
       const zin = h('button', { type: 'button', class: 'mz', 'aria-label': 'Zoom ind', title: 'Zoom ind', onclick: () => zoomBy(.6) }, '+');
@@ -996,7 +998,6 @@
           const visSeg = h('div', { class: 'mapvis', role: 'group', 'aria-label': 'Vis kortet' }, [['mennesker', 'Efter mennesker', 'Mennesker', 'Én prik pr. 1.000 stemmer'], ['areal', 'Efter areal', 'Areal', 'Hver kommune som en flade'], ['bobler', 'Bobler', 'Bobler', 'Én boble pr. kommune, størrelse efter vælgere']].map(([v, t, sh, tt]) => h('button', { type: 'button', title: tt, 'aria-pressed': String(ST.vis === v), onclick: () => { if (ST.vis === v) return; ST.vis = v; log('map-vis', v); setHash(); drawAnswer(); } }, h('span', { class: 'lg' }, t), h('span', { class: 'sh' }, sh))));
           const drillNav = h('nav', { class: 'mapquick mapdrill', 'aria-label': 'Kortets niveau' }, trail);
           opts.trail = h('div', { class: 'maptop' }, visSeg, drillNav);
-          requestAnimationFrame(() => { drillNav.scrollLeft = drillNav.scrollWidth; });
         }
         root.append(fancyMap(opts, ST.omr, cmp ? ST.omr2 : null, cmp), h('p', { class: 'mapnote' }, cmp ? 'Klik på en kommune for at skifte det andet område.' : 'Klik på en kommune eller region for at se dens resultat.'));
       }

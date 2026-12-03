@@ -1012,3 +1012,24 @@ body[data-ver="d"] .hdr-btn.tvlink:hover{background:#F4EFC9;color:var(--ink)}
 }
 @media (min-width:901px) and (max-height:700px){.mapco,.mapco-ln{display:none}}
 .mapbox.dark .mapdrill .mq-sel{flex:none;max-width:none}.mapbox.dark .mapdrill>*{flex:none}
+/* runde 13b (4.12): luft og orden i det mørke kortpanel */
+.mapbox.dark{padding:12px 14px 10px;gap:8px}
+@media (min-width:901px){.mapbox.dark .maptop{flex-wrap:wrap}.mapbox.dark .mapdrill{overflow:visible;flex:0 1 auto}}
+.mapbox.dark .maptop{row-gap:8px}
+.mapbox.dark .mapdrill{flex-wrap:wrap;row-gap:4px}
+.mapbox.dark .mapwrap{margin:2px 0}
+.mapbox.dark .mapzoom{left:2px;bottom:2px;gap:4px}
+.mapbox.dark .mapzoom .mz{width:32px;height:32px;font-size:18px}
+.mapbox.dark .dmap2 .rlabel{display:none}
+.mapbox.dark .maplegend{gap:6px 14px;padding-top:6px;border-top:1px solid rgba(255,255,255,.08)}
+.mapbox.dark .maplegend .ml-ctl{width:100%;justify-content:center}
+.mapbox.dark .maplegend .ml-s{font-size:12px;color:#8FA0B3}
+.mapbox.dark .maplegend .ml-ramp small{color:#C9D3DF}
+@media (min-width:901px) and (max-height:780px){.mapbox.dark{padding:8px 10px;gap:5px}.mapbox.dark .maplegend{padding-top:4px}.mapbox.dark .maplegend .ml-ctl{width:auto}}
+.mapco.bottom{top:auto;bottom:8px}
+/* stien som tekst i stedet for knapper – fylder én linje */
+.mapbox.dark .mapdrill{gap:2px;flex-wrap:wrap}
+.mapbox.dark .mapdrill .mq{border:0;background:transparent;padding:0 4px;min-height:26px;font:500 12.5px var(--font);color:#B9C6D4;border-radius:6px;text-decoration:underline;text-decoration-color:rgba(185,198,212,.35);text-underline-offset:3px}
+.mapbox.dark .mapdrill .mq:hover{color:#fff;background:rgba(255,255,255,.06)}
+.mapbox.dark .mapdrill .mq[aria-current]{background:transparent;color:#fff;font-weight:700;text-decoration:none}
+.mapbox.dark .mapdrill .mq-sel{text-decoration:none;border:1px solid rgba(255,255,255,.22);padding:0 4px;min-height:24px;margin-left:2px}
