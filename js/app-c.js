@@ -474,7 +474,7 @@
       el.append(h('section', { class: 'section' }, h('h2', { style: 'margin-bottom:14px' }, 'Opstillingskredse'), h('div', { class: 'tbl-wrap' }, h('table', { class: 'tbl' }, h('caption', { class: 'sr-only' }, 'Opstillingskredse i ' + sk.name),
         h('thead', {}, h('tr', {}, ['Opstillingskreds', 'Valgberettigede', 'Valgdeltagelse', 'Største parti', 'Valgte'].map((t, i) => h('th', { scope: 'col', class: i === 1 || i === 2 ? 'num' : '' }, t)))),
         h('tbody', {}, krs.map(k => { const t = bigOfVotes(k.votes); return h('tr', {}, h('td', {}, h('a', { href: '#/kreds/' + k.id }, k.name)), h('td', { class: 'num' }, fmtN(k.electorate)), h('td', { class: 'num' }, fmtP(k.turnout)), h('td', {}, pl(t, 'sm'), PN(t)), h('td', {}, String(Object.values(k.c).filter(c => c[2]).length))); }))))));
-      el.append(h('p', { class: 'source' }, 'Kilde: stemmer fra Danmarks Statistik fordelt på forenklede kredse; kandidatnavne er fiktive. ', h('a', { href: '#/metode' }, 'Sådan er mandaterne beregnet')));
+      el.append(h('p', { class: 'source' }, 'Kilde: Danmarks Statistik (stemmer, kreds- og tillægsmandater). Stemmerne i delte kommuner er et skøn; kandidatnavne er fiktive. ', h('a', { href: '#/metode' }, 'Sådan er mandaterne beregnet')));
       return el;
     }
     /* ---------- opstillingskreds ---------- */
@@ -495,7 +495,7 @@
         h('button', { class: 'btn secondary small', type: 'button', onclick: () => xlDownload(`kandidater-${kr.id}.xlsx`, ['Opstillingskreds', 'Storkreds', 'Parti', 'Kandidat', 'Personlige stemmer', 'Partiets stemmer', 'Andel (%)', 'Status'], rows0.map(r => [kr.name, sk.name, r.p, r.name, r.pv, r.pt, +r.sh.toFixed(2), r.st === 1 ? 'Kredsmandat' : r.st === 2 ? 'Tillægsmandat' : 'Ikke valgt'])) }, '⬇ Hent til Excel'), shareBtn(), printBtn()));
       el.append(h('div', { class: 'tbl-wrap' }, h('table', { class: 'tbl' }, h('caption', { class: 'sr-only' }, 'Kandidater og stemmer i ' + kr.name),
         h('thead', {}, h('tr', {}, h('th', { scope: 'col' }, 'Parti'), h('th', { scope: 'col' }, 'Kandidat'), h('th', { scope: 'col', class: 'num' }, 'Personlige stemmer'), h('th', { scope: 'col', class: 'num' }, 'Partiets stemmer'), h('th', { scope: 'col', class: 'num' }, 'Andel'), h('th', { scope: 'col' }, 'Status'))), tbody)));
-      el.append(h('p', { class: 'source' }, 'Mandater fordeles på storkredsniveau, ikke i den enkelte opstillingskreds. Kilde: stemmer fra Danmarks Statistik fordelt på forenklede kredse; kandidatnavne er fiktive.'));
+      el.append(h('p', { class: 'source' }, 'Mandater fordeles på storkredsniveau, ikke i den enkelte opstillingskreds. Kilde: Danmarks Statistik. Stemmerne i delte kommuner er et skøn; kandidatnavne er fiktive.'));
       return el;
     }
     /* ---------- kandidat ---------- */
@@ -559,13 +559,17 @@
       document.title = 'Sådan fordeles mandaterne – valg.dk (prototype)';
       const el = h('div', { class: 'page wrap' }, crumb({ t: 'Forside', href: '#/' }, { t: 'Sådan fordeles mandaterne' }));
       el.append(h('h1', {}, 'Hvad er mandatfordeling, og hvem er valgt ind?'),
-        h('p', { class: 'protonote', role: 'note' }, 'Forklaringen er skrevet til prototypen for at vise, hvor et enkelt svar kan stå. Den er ikke gengivet fra den officielle valg.dk og skal kontrolleres mod officielle kilder, før den bruges andre steder. Beregningerne i prototypen er forenklede; stemmetallene er Danmarks Statistiks.'),
+        h('p', { class: 'protonote', role: 'note' }, 'Forklaringen er skrevet til prototypen ud fra folketingsvalgloven, lov om kommunale og regionale valg og Danmarks Statistiks redegørelser. Den er ikke gengivet fra den officielle valg.dk.'),
         h('div', { class: 'prose' },
-          h('h2', {}, 'Kort fortalt'), h('p', {}, 'Et mandat er en plads i byrådet eller i Folketinget. Mandatfordelingen viser, hvor mange pladser hvert parti har fået. Hvem der sidder på partiets pladser, afgøres af, hvem der fik flest personlige stemmer.'),
-          h('h2', {}, 'Kommunalvalg'), h('p', {}, 'Hver kommune har sit eget byråd med et fast antal mandater. Partiernes stemmer omregnes til mandater (i prototypen med d’Hondt-metoden). De kandidater på partiets liste, der fik flest personlige stemmer, bliver valgt.'),
-          h('h2', {}, 'Folketingsvalg'), h('p', {}, 'Folketinget har 175 mandater i Danmark. 135 er kredsmandater, som fordeles på de 10 storkredse. De sidste 40 er tillægsmandater, som udjævner forskellen mellem partiernes stemmeandel og deres mandater på landsplan. Et parti skal normalt nå 2 % af stemmerne for at få tillægsmandater. Valgte personer er dem med flest personlige stemmer på partiets liste.'),
-          h('h2', {}, 'Det her er forenklet i prototypen'),
-          h('ul', {}, h('li', {}, 'Tillægsmandater er fordelt med en enkel udjævning og ikke efter de officielle regler.'), h('li', {}, 'Opstillingskredse er en forenklet inddeling. Hver kreds har én kandidat pr. parti.'), h('li', {}, 'Alle kandidatnavne er fiktive; stemmetallene er Danmarks Statistiks, fordelt på forenklede kredse.')),
+          h('h2', {}, 'Kort fortalt'), h('p', {}, 'Et mandat er en plads i byrådet, regionsrådet, Folketinget eller Europa-Parlamentet. Mandatfordelingen viser, hvor mange pladser hvert parti har fået. Hvem der sidder på partiets pladser, afhænger af de personlige stemmer og af, hvordan partiet har opstillet sine kandidater.'),
+          h('h2', {}, 'Kommunalvalg og regionsrådsvalg'), h('p', {}, 'Hver kommune og hver region er én valgkreds med et fast antal mandater. Alle mandater fordeles på én gang efter d’Hondts metode (partiernes stemmer divideres med 1, 2, 3, 4 …). Partier kan indgå valgforbund, så deres stemmer først lægges sammen. Der er ingen procent-spærregrænse. Ved regionsrådsvalget 2025 blev der valgt fire regionsråd med 134 medlemmer i alt – Region Østdanmark (47), Midtjylland (31), Syddanmark (31) og Nordjylland (25). Region Østdanmark er Hovedstaden og Sjælland lagt sammen.'),
+          h('h2', {}, 'Folketingsvalg'), h('p', {}, 'Danmark vælger 175 af Folketingets 179 medlemmer (2 vælges på Færøerne og 2 i Grønland). Landet er delt i 3 landsdele, 10 storkredse og 92 opstillingskredse. 135 kredsmandater fordeles i storkredsene efter d’Hondts metode. Derefter regnes hvert partis samlede antal mandater ud på landsplan, og forskellen fyldes op med 40 tillægsmandater. Et parti får tillægsmandater, hvis det har mindst ét kredsmandat, 2 % af de gyldige stemmer eller nok stemmer i to af de tre landsdele. Tillægsmandaterne placeres i landsdelene efter Sainte-Laguës metode (1, 3, 5 …) og i storkredsene med divisorerne 1, 4, 7 … Opstillingskredsene bruges til at opstille kandidaterne – de har ingen betydning for, hvor mange mandater partierne får.'),
+          h('h2', {}, 'Hvem bliver valgt?'), h('p', {}, 'Ved sideordnet opstilling er det kandidaterne med flest stemmer. Ved opstilling med partiliste kommer kandidaterne ind i listens rækkefølge, medmindre en kandidat får nok personlige stemmer til at springe frem.'),
+          h('h2', {}, 'Hvad er rigtigt, og hvad er skønnet i prototypen?'),
+          h('ul', {}, h('li', {}, 'Stemmer og mandater pr. kommune, region og hele landet er officielle tal fra Danmarks Statistik.'),
+            h('li', {}, 'Folketingsvalg 2026: de 92 opstillingskredse og storkredsenes kreds- og tillægsmandater pr. parti er de officielle. Hvor en kommune er delt mellem flere opstillingskredse (fx København og Aarhus), er stemmerne fordelt med et skøn.'),
+            h('li', {}, 'Alle kandidatnavne og personlige stemmer er fiktive, og hver opstillingskreds har én kandidat pr. parti.'),
+            h('li', {}, 'Afstemningsområderne er opdigtede.')),
           h('p', {}, h('a', { href: href('/valgt', { valg: KV }) }, 'Se hvem der er valgt ind  →'))));
       return el;
     }

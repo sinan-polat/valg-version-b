@@ -5,10 +5,11 @@ Genererer EKSEMPELDATA til kandidater, storkredse og opstillingskredse (js/kandi
 Kandidater og kredse er opdigtede:
   * kandidatnavne er fiktive (tilfældige kombinationer – ingen kobling til rigtige personer),
   * stemmerne til Folketingsvalg 2026 er de officielle kommunetal (Danmarks Statistik), fordelt på forenklede opstillingskredse,
-  * landets mandater er de officielle; fordelingen på storkredse og kandidater er FORENKLET (d'Hondt), ikke de officielle regler.
+  * runde 14: de 92 RIGTIGE opstillingskredse og de OFFICIELLE kreds- og tillægsmandater pr. storkreds og parti (DST 2026);
+    stemmerne i kommuner, der er delt mellem flere kredse, er et skøn; kandidatnavne og personlige stemmer er fiktive.
 
 Kommunalvalg 2025: hver kommune får kandidater pr. parti med personlige stemmer; de øverste (= partiets mandater) er valgt.
-Folketingsvalg (eksempel): 10 storkredse, ca. 90 opstillingskredse, 135 kredsmandater + 40 tillægsmandater = 175.
+Folketingsvalg: 3 landsdele, 10 storkredse, 92 opstillingskredse, 135 kredsmandater + 40 tillægsmandater = 175.
 
 Kør (efter generate_data.py):  python3 tools/generate_kandidater.py
 """
@@ -106,62 +107,87 @@ STORKREDSE = [
     ("vestjylland", "Vestjyllands Storkreds"),
     ("nordjylland", "Nordjyllands Storkreds"),
 ]
+# Runde 14: den RIGTIGE valgkredsinddeling (folketingsvalgloven, bilag 1 – valgkredsfortegnelsen fra 1.1.2007):
+# 10 storkredse og 92 opstillingskredse. Kommuner, der er delt mellem flere kredse, fordeles med et skøn (se SPLIT).
+OK_LIST = {
+    "koebenhavn": [("Østerbro", ["København"]), ("Sundbyvester", ["København"]), ("Indre By", ["København"]), ("Sundbyøster", ["København"]),
+                   ("Nørrebro", ["København"]), ("Utterslev", ["København"]), ("Brønshøj", ["København"]), ("Valby", ["København"]), ("Vesterbro", ["København"]),
+                   ("Falkoner", ["Frederiksberg"]), ("Slots", ["Frederiksberg"]), ("Tårnby", ["Tårnby", "Dragør"])],
+    "omegn": [("Gentofte", ["Gentofte"]), ("Lyngby", ["Lyngby-Taarbæk"]), ("Gladsaxe", ["Gladsaxe"]), ("Rødovre", ["Rødovre", "Herlev"]), ("Hvidovre", ["Hvidovre"]),
+              ("Brøndby", ["Brøndby", "Ishøj", "Vallensbæk"]), ("Taastrup", ["Høje-Taastrup", "Albertslund"]), ("Ballerup", ["Ballerup", "Glostrup"])],
+    "nordsjaelland": [("Helsingør", ["Helsingør"]), ("Fredensborg", ["Fredensborg", "Hørsholm"]), ("Hillerød", ["Hillerød", "Gribskov"]),
+                      ("Frederikssund", ["Frederikssund", "Halsnæs"]), ("Egedal", ["Egedal", "Furesø"]), ("Rudersdal", ["Rudersdal", "Allerød"])],
+    "bornholm": [("Rønne", ["Bornholm"]), ("Aakirkeby", ["Bornholm"])],
+    "sjaelland": [("Lolland", ["Lolland"]), ("Guldborgsund", ["Guldborgsund"]), ("Vordingborg", ["Vordingborg"]), ("Næstved", ["Næstved"]), ("Fakse", ["Faxe", "Stevns"]),
+                  ("Køge", ["Køge", "Lejre"]), ("Greve", ["Greve", "Solrød"]), ("Roskilde", ["Roskilde"]), ("Holbæk", ["Holbæk"]), ("Kalundborg", ["Kalundborg", "Odsherred"]),
+                  ("Ringsted", ["Ringsted", "Sorø"]), ("Slagelse", ["Slagelse"])],
+    "fyn": [("Odense Øst", ["Odense"]), ("Odense Vest", ["Odense"]), ("Odense Syd", ["Odense"]), ("Assens", ["Assens"]), ("Middelfart", ["Middelfart", "Nordfyns"]),
+            ("Nyborg", ["Nyborg", "Kerteminde"]), ("Svendborg", ["Svendborg", "Langeland"]), ("Faaborg", ["Faaborg-Midtfyn", "Ærø"])],
+    "sydjylland": [("Sønderborg", ["Sønderborg"]), ("Aabenraa", ["Aabenraa"]), ("Tønder", ["Tønder"]), ("Esbjerg By", ["Esbjerg", "Fanø"]), ("Esbjerg Omegn", ["Esbjerg"]),
+                   ("Varde", ["Varde"]), ("Vejen", ["Vejen", "Billund"]), ("Vejle Nord", ["Vejle"]), ("Vejle Syd", ["Vejle"]), ("Fredericia", ["Fredericia"]),
+                   ("Kolding Nord", ["Kolding"]), ("Kolding Syd", ["Kolding"]), ("Haderslev", ["Haderslev"])],
+    "oestjylland": [("Aarhus Syd", ["Aarhus"]), ("Aarhus Vest", ["Aarhus"]), ("Aarhus Nord", ["Aarhus"]), ("Aarhus Øst", ["Aarhus"]), ("Djurs", ["Norddjurs", "Syddjurs"]),
+                    ("Randers Nord", ["Randers"]), ("Randers Syd", ["Randers"]), ("Favrskov", ["Favrskov"]), ("Skanderborg", ["Skanderborg", "Odder", "Samsø"]),
+                    ("Horsens", ["Horsens"]), ("Hedensted", ["Hedensted"])],
+    "vestjylland": [("Struer", ["Struer", "Lemvig"]), ("Skive", ["Skive"]), ("Viborg Vest", ["Viborg"]), ("Viborg Øst", ["Viborg"]), ("Silkeborg Nord", ["Silkeborg"]),
+                    ("Silkeborg Syd", ["Silkeborg"]), ("Ikast", ["Ikast-Brande"]), ("Herning Syd", ["Herning"]), ("Herning Nord", ["Herning"]), ("Holstebro", ["Holstebro"]),
+                    ("Ringkøbing", ["Ringkøbing-Skjern"])],
+    "nordjylland": [("Frederikshavn", ["Frederikshavn", "Læsø"]), ("Hjørring", ["Hjørring"]), ("Brønderslev", ["Brønderslev", "Jammerbugt"]), ("Thisted", ["Thisted", "Morsø"]),
+                    ("Himmerland", ["Vesthimmerland", "Rebild"]), ("Mariagerfjord", ["Mariagerfjord"]), ("Aalborg Øst", ["Aalborg"]), ("Aalborg Vest", ["Aalborg"]), ("Aalborg Nord", ["Aalborg"])],
+}
+# skønnet andel af en delt kommune (vælgere) pr. kreds – de officielle grænser følger gader og sogne, ikke tal
+SPLIT = {("Esbjerg", "Esbjerg By"): 0.55, ("Esbjerg", "Esbjerg Omegn"): 0.45, ("Bornholm", "Rønne"): 0.45, ("Bornholm", "Aakirkeby"): 0.55}
+# Officielle kreds- og tillægsmandater pr. storkreds og parti, folketingsvalget 24.3.2026 (Danmarks Statistik, redegørelse tabel 10;
+# storkredsenes antal kredsmandater: bekendtgørelse nr. 526 af 22.5.2025)
+OFF_KREDS = {
+    "koebenhavn": {"A": 3, "B": 2, "C": 2, "F": 3, "I": 1, "M": 1, "O": 1, "Ø": 3, "Å": 1},
+    "omegn": {"A": 3, "B": 1, "C": 1, "F": 2, "I": 1, "M": 1, "O": 1, "Ø": 1},
+    "nordsjaelland": {"A": 3, "B": 1, "C": 1, "F": 1, "I": 1, "M": 1, "O": 1, "V": 1},
+    "bornholm": {"A": 1, "V": 1},
+    "sjaelland": {"A": 5, "C": 1, "F": 3, "I": 2, "M": 2, "O": 3, "V": 2, "Æ": 1, "Ø": 1},
+    "fyn": {"A": 4, "C": 1, "F": 2, "I": 1, "M": 1, "O": 1, "V": 1, "Ø": 1},
+    "sydjylland": {"A": 5, "C": 1, "F": 2, "I": 2, "M": 1, "O": 2, "V": 3, "Æ": 1},
+    "oestjylland": {"A": 5, "B": 1, "C": 2, "F": 3, "I": 2, "M": 1, "O": 1, "V": 2, "Æ": 1, "Ø": 1},
+    "vestjylland": {"A": 3, "C": 1, "F": 1, "I": 1, "M": 1, "O": 1, "V": 3, "Æ": 2},
+    "nordjylland": {"A": 5, "C": 1, "F": 1, "I": 1, "M": 1, "O": 1, "V": 2, "Æ": 2},
+}
+OFF_TILL = {
+    "koebenhavn": {"B": 1, "I": 1, "M": 1},
+    "omegn": {"O": 1, "V": 1, "Å": 1},
+    "nordsjaelland": {"C": 1, "F": 1, "H": 1, "M": 1, "Æ": 1, "Ø": 1},
+    "bornholm": {},
+    "sjaelland": {"B": 1, "C": 1, "H": 1, "I": 1, "O": 1, "Å": 1},
+    "fyn": {"B": 1, "V": 1, "Æ": 1},
+    "sydjylland": {"H": 1, "M": 1, "O": 1, "Æ": 1, "Ø": 1},
+    "oestjylland": {"A": 1, "H": 1, "M": 1, "O": 1, "V": 1, "Å": 1},
+    "vestjylland": {"B": 1, "I": 1, "Ø": 1},
+    "nordjylland": {"B": 1, "F": 1, "I": 1, "Ø": 1, "Å": 1},
+}
 SK_OF = {}
-for n in ["København", "Frederiksberg"]:
-    SK_OF[n] = "koebenhavn"
-for n in ["Albertslund", "Ballerup", "Brøndby", "Dragør", "Gentofte", "Gladsaxe", "Glostrup", "Herlev", "Hvidovre", "Høje-Taastrup", "Ishøj", "Lyngby-Taarbæk", "Rødovre", "Tårnby", "Vallensbæk"]:
-    SK_OF[n] = "omegn"
-for n in ["Allerød", "Egedal", "Fredensborg", "Frederikssund", "Furesø", "Gribskov", "Halsnæs", "Helsingør", "Hillerød", "Hørsholm", "Rudersdal"]:
-    SK_OF[n] = "nordsjaelland"
-SK_OF["Bornholm"] = "bornholm"
-for n in ["Assens", "Faaborg-Midtfyn", "Kerteminde", "Langeland", "Middelfart", "Nordfyns", "Nyborg", "Odense", "Svendborg", "Ærø"]:
-    SK_OF[n] = "fyn"
-for n in ["Aabenraa", "Billund", "Esbjerg", "Fanø", "Fredericia", "Haderslev", "Kolding", "Sønderborg", "Tønder", "Varde", "Vejen", "Vejle"]:
-    SK_OF[n] = "sydjylland"
-for n in ["Aarhus", "Favrskov", "Hedensted", "Horsens", "Norddjurs", "Odder", "Samsø", "Silkeborg", "Skanderborg", "Syddjurs", "Randers"]:
-    SK_OF[n] = "oestjylland"
-for n in ["Herning", "Holstebro", "Ikast-Brande", "Lemvig", "Ringkøbing-Skjern", "Skive", "Struer", "Viborg"]:
-    SK_OF[n] = "vestjylland"
-for n in ["Brønderslev", "Frederikshavn", "Hjørring", "Jammerbugt", "Læsø", "Mariagerfjord", "Morsø", "Rebild", "Thisted", "Vesthimmerland", "Aalborg"]:
-    SK_OF[n] = "nordjylland"
-for k in D["kommuner"]:
-    if k["name"] not in SK_OF:
-        SK_OF[k["name"]] = "sjaelland"  # resten af Region Sjælland
+for _sk, _lst in OK_LIST.items():
+    for _nm, _koms in _lst:
+        for _k in _koms:
+            SK_OF[_k] = _sk
+assert len(SK_OF) == 98 and sum(len(v) for v in OK_LIST.values()) == 92, (len(SK_OF), sum(len(v) for v in OK_LIST.values()))
+assert sum(sum(v.values()) for v in OFF_KREDS.values()) == 135 and sum(sum(v.values()) for v in OFF_TILL.values()) == 40
 
-DIRS = ["Nord", "Syd", "Øst", "Vest", "Midt", "Nordvest", "Sydvest", "Nordøst", "Sydøst", "Centrum"]
-FV_BASE = {"A": 26.0, "V": 12.5, "M": 9.0, "Æ": 8.0, "I": 8.0, "C": 6.0, "F": 8.5, "Ø": 5.5, "B": 4.0, "D": 3.6, "O": 3.0, "Å": 3.0, "K": 1.1}
-MERGE_LIMIT = 34000      # kommuner med færre valgberettigede kan slås sammen til én opstillingskreds
-MERGE_DIST = 0.6        # maks. afstand (grader) mellem to kommuner, der slås sammen
 POL_ORDER = ["Ø", "Å", "F", "A", "B", "M", "K", "C", "V", "I", "Æ", "D", "H", "O", "L"]
 
 
 def build_kredse():
-    """Opstillingskredse (forenklet inddeling): store kommuner deles, små naboer slås sammen."""
+    """De 92 rigtige opstillingskredse. En delt kommune fordeles ligeligt (eller efter SPLIT) mellem sine kredse."""
+    byname = {k["name"]: k for k in D["kommuner"]}
+    nparts = {}
+    for sk, lst in OK_LIST.items():
+        for nm, koms in lst:
+            for k in koms:
+                nparts[k] = nparts.get(k, 0) + 1
     kredse = []
     for sk, _ in STORKREDSE:
-        ks = [k for k in D["kommuner"] if SK_OF[k["name"]] == sk]
-        taken = set()
-        small = [k for k in ks if k["results"]["kv2025"]["electorate"] < MERGE_LIMIT]
-        for k in sorted(small, key=lambda x: (x["lat"], x["lon"])):
-            if k["id"] in taken:
-                continue
-            cand = [o for o in small if o["id"] != k["id"] and o["id"] not in taken and math.hypot(o["lat"] - k["lat"], (o["lon"] - k["lon"]) * 0.6) < MERGE_DIST]
-            if cand:
-                o = min(cand, key=lambda o: math.hypot(o["lat"] - k["lat"], (o["lon"] - k["lon"]) * 0.6))
-                taken |= {k["id"], o["id"]}
-                a, b = sorted([k, o], key=lambda x: -x["results"]["kv2025"]["electorate"])
-                kredse.append({"name": f"{a['name']}–{b['name']}", "sk": sk, "kom": [a["id"], b["id"]], "share": [1, 1]})
-                continue
-        for k in sorted(ks, key=lambda x: x["name"]):
-            if k["id"] in taken:
-                continue
-            e = k["results"]["kv2025"]["electorate"]
-            n = 8 if k["name"] == "København" else max(1, round(e / 60000))
-            if n == 1:
-                kredse.append({"name": k["name"], "sk": sk, "kom": [k["id"]], "share": [1]})
-            else:
-                for i in range(n):
-                    kredse.append({"name": f"{k['name']} {DIRS[i]}", "sk": sk, "kom": [k["id"]], "share": [1 / n]})
+        for nm, koms in OK_LIST[sk]:
+            ids = [byname[k]["id"] for k in koms]
+            share = [SPLIT.get((k, nm), 1 / nparts[k] * math.exp(rng("andel", k, nm).gauss(0, 0.09))) if nparts[k] > 1 else 1 for k in koms]
+            kredse.append({"name": nm, "sk": sk, "kom": ids, "share": share})
     for kr in kredse:
         kr["id"] = slug(kr["name"])
     return kredse
@@ -182,71 +208,68 @@ def fv():
     for kid, lst in parts.items():
         R = byid[kid]["results"]["fv"]
         w = [sh for _, sh in lst]
+        wv = w if len(lst) == 1 else [sh * math.exp(rng("deltagelse", kid, kid2).gauss(0, 0.025)) for (kid2, sh) in lst]
         for f in ("electorate", "cast", "valid"):
-            for (kid2, _), x in zip(lst, alloc(R[f], w)):
+            for (kid2, _), x in zip(lst, alloc(R[f], w if f == "electorate" else wv)):
                 kv[kid2][f] += x
-        for p, n in R["votes"].items():
-            for (kid2, _), x in zip(lst, alloc(n, w)):
+        w = wv
+        P = [p for p, n in R["votes"].items() if n]
+        if len(lst) == 1:
+            for p in P:
+                kv[lst[0][0]]["votes"][p] = kv[lst[0][0]]["votes"].get(p, 0) + R["votes"][p]
+            continue
+        # delt kommune: partierne står ikke lige stærkt i alle bydele. Et fast (seedet) skøn, tilpasset (IPF), så hver kreds
+        # beholder sin andel af kommunens gyldige stemmer, og hvert parti sit officielle kommunetal.
+        tot = sum(R["votes"][p] for p in P)
+        rows = [tot * sh / sum(w) for sh in w]
+        M = [[R["votes"][p] * sh / sum(w) * math.exp(rng(kid, kid2, p).gauss(0, 0.2)) for p in P] for (kid2, sh) in lst]
+        for _ in range(60):
+            for i, row in enumerate(M):
+                f = rows[i] / sum(row); M[i] = [x * f for x in row]
+            for j, p in enumerate(P):
+                f = R["votes"][p] / sum(M[i][j] for i in range(len(M)))
+                for i in range(len(M)): M[i][j] *= f
+        for j, p in enumerate(P):
+            for i, x in enumerate(alloc(R["votes"][p], [M[i][j] for i in range(len(M))])):
                 if x:
-                    kv[kid2]["votes"][p] = kv[kid2]["votes"].get(p, 0) + x
+                    kid2 = lst[i][0]; kv[kid2]["votes"][p] = kv[kid2]["votes"].get(p, 0) + x
     for kr in kredse:
         r = rng(kr["id"], "fv")
         K = kv[kr["id"]]
         votes = K["votes"]
+        if any(len(parts[k]) > 1 for k in kr["kom"]):  # delt kommune: gyldige = summen af partiernes stemmer
+            v0 = K["valid"]; K["valid"] = sum(votes.values()); K["cast"] = max(K["valid"], K["cast"] + K["valid"] - v0)
         cands = {}
         for p, v in votes.items():
             cands[p] = [namer.next(), int(v * r.uniform(0.5, 0.82))]
         out_k.append({"id": kr["id"], "name": kr["name"], "sk": kr["sk"], "kom": kr["kom"], "electorate": K["electorate"], "cast": K["cast"], "valid": K["valid"],
                       "turnout": round(K["cast"] / K["electorate"] * 100, 1), "votes": votes, "c": cands})
 
-    # kredsmandater pr. storkreds (135 i alt; Bornholm = 2)
+    # runde 14: de officielle mandater – kredsmandater pr. storkreds (bek. 526/2025) og partiernes kreds- og tillægsmandater pr. storkreds (DST)
     sk_elec = {sk: sum(k["electorate"] for k in out_k if k["sk"] == sk) for sk, _ in STORKREDSE}
-    others = [sk for sk, _ in STORKREDSE if sk != "bornholm"]
-    seats = dict(zip(others, alloc(133, [sk_elec[s] for s in others])))
-    seats["bornholm"] = 2
-    # nationale stemmer og 2 %-spærregrænse (forenklet)
+    seats = {sk: sum(OFF_KREDS[sk].values()) for sk, _ in STORKREDSE}
     allp = sorted({p for k in out_k for p in k["votes"]})
     nat = {p: sum(k["votes"].get(p, 0) for k in out_k) for p in allp}
     target = dict(D["elections"]["fv"]["seatsBy"]["land"])  # officielle mandater
-    qual = {p: nat[p] for p in target}
     elected = {}   # (kreds_id, parti) -> 1 kreds / 2 tillæg
     kreds_seats = {p: 0 for p in nat}
-    sk_man = {}
+    tillaeg = {p: 0 for p in nat}
+    sk_man = {sk: dict(OFF_KREDS[sk]) for sk, _ in STORKREDSE}
+    sk_till = {sk: dict(OFF_TILL[sk]) for sk, _ in STORKREDSE}
     for sk, _ in STORKREDSE:
-        sv = {p: sum(k["votes"].get(p, 0) for k in out_k if k["sk"] == sk) for p in qual}
-        m = dhondt(sv, seats[sk])
-        sk_man[sk] = {p: n for p, n in m.items() if n}
-        for p, n in m.items():
-            kreds_seats[p] += n
-            best = sorted([k for k in out_k if k["sk"] == sk], key=lambda k: -k["c"][p][1])[:n]
-            for k in best:
+        here = [k for k in out_k if k["sk"] == sk]
+        for p, n in OFF_KREDS[sk].items():
+            kreds_seats[p] = kreds_seats.get(p, 0) + n
+            for k in sorted([k for k in here if p in k["c"]], key=lambda k: -k["c"][p][1])[:n]:
                 elected[(k["id"], p)] = 1
-    tillaeg = {p: max(0, target[p] - kreds_seats.get(p, 0)) for p in qual}
-    for p in qual:  # forenklet: får et parti flere kredsmandater end sit officielle antal, tages de overskydende fra
-        while kreds_seats[p] > target[p]:
-            sk = max(sk_man, key=lambda s: sk_man[s].get(p, 0))
-            sk_man[sk][p] -= 1
-            kreds_seats[p] -= 1
-            k = min([k for k in out_k if k["sk"] == sk and elected.get((k["id"], p)) == 1], key=lambda k: k["c"][p][1])
-            del elected[(k["id"], p)]
-    while sum(tillaeg.values()) > 40:
-        p = max(tillaeg, key=lambda q: tillaeg[q] / max(1, target[q]))
-        tillaeg[p] -= 1
-    while sum(tillaeg.values()) < 40:
-        p = max(qual, key=lambda q: qual[q] / (kreds_seats[q] + tillaeg[q] + 1))
-        tillaeg[p] += 1
-    for p, n in tillaeg.items():
-        rest = sorted([k for k in out_k if (k["id"], p) not in elected], key=lambda k: -k["c"][p][1])[:n]
-        for k in rest:
-            elected[(k["id"], p)] = 2
+        for p, n in OFF_TILL[sk].items():
+            tillaeg[p] = tillaeg.get(p, 0) + n
+            for k in sorted([k for k in here if p in k["c"] and (k["id"], p) not in elected], key=lambda k: -k["c"][p][1])[:n]:
+                elected[(k["id"], p)] = 2
+    for p in target:
+        assert kreds_seats.get(p, 0) + tillaeg.get(p, 0) == target[p], (p, kreds_seats.get(p), tillaeg.get(p), target[p])
     for k in out_k:
         k["c"] = {p: [c[0], c[1], elected.get((k["id"], p), 0)] for p, c in k["c"].items()}
-    # tillægsmandater pr. storkreds
-    sk_till = {sk: {} for sk, _ in STORKREDSE}
-    for (kid, p), st in elected.items():
-        if st == 2:
-            sk = next(k["sk"] for k in out_k if k["id"] == kid)
-            sk_till[sk][p] = sk_till[sk].get(p, 0) + 1
     nat_seats = {p: {"kreds": kreds_seats.get(p, 0), "tillaeg": tillaeg.get(p, 0)} for p in nat}
     return {
         "name": "Folketingsvalg 2026", "date": "24. marts 2026",

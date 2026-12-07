@@ -18,7 +18,7 @@ Hvad er officielt, og hvad er beregnet:
     landstallene er officielle, kommunerne er beregnet ud fra mønstret ved næste valg (2007/2009).
   * Regionsrådsvalg findes ikke pr. kommune: landsandelene er officielle for 2021 og 2025, og kommunerne
     er beregnet ud fra samme års kommunalvalg. 2013 og 2017 bygger på kommunalvalgets andele.
-    Regionsrådenes mandater beregnes med d'Hondt (41 pr. region; fra 2025 har Danmark reelt fire regioner).
+    Regionsrådenes mandater 2013–2021 beregnes med d'Hondt (41 pr. region). 2025: de officielle mandater i de fire nye regioner (134 i alt).
   * Afstemningsområder (navne og tal) er OPDIGTEDE; de summerer til kommunens officielle tal.
   * Partier uden egen kolonne (lokallister, Slesvigsk Parti, Frie Grønne, Stram Kurs m.fl.) samles i «L – Øvrige lister».
 
@@ -88,6 +88,13 @@ SEAT_OVERRIDE = {
     ("183", "kv2025"): {"A": 7, "L": 5, "F": 2, "V": 2, "O": 1, "I": 1, "B": 1},
     ("183", "kv2021"): {"A": 9, "L": 4, "V": 2, "F": 2, "C": 1, "Ø": 1},
 }
+RV2025_SEATS = {  # officielle mandater ved regionsrådsvalget 18.11.2025
+    "region-oestdanmark": {"A": 10, "B": 4, "C": 7, "F": 6, "I": 3, "M": 1, "O": 5, "V": 5, "Æ": 1, "Ø": 5},
+    "region-midtjylland": {"A": 8, "B": 2, "C": 3, "F": 4, "I": 2, "O": 2, "L": 1, "V": 6, "Æ": 2, "Ø": 1},
+    "region-syddanmark": {"A": 8, "B": 1, "C": 2, "F": 3, "I": 2, "O": 3, "V": 9, "Æ": 2, "Ø": 1},
+    "region-nordjylland": {"A": 6, "B": 1, "C": 3, "F": 2, "I": 1, "O": 1, "V": 8, "Æ": 2, "Ø": 1},
+}
+assert [sum(v.values()) for v in RV2025_SEATS.values()] == [47, 31, 31, 25]
 RV_TURNOUT = {"rv2025": 68.99, "rv2021": 66.96, "rv2017": 70.67, "rv2013": 71.78}  # Statistikbanken RVPCT
 DATES = {
     "fv": "2026-03-24", "ft2022": "2022-11-01", "ft2019": "2019-06-05", "ft2015": "2015-06-18", "ft2011": "2011-09-15", "ft2007": "2007-11-13", "ft2005": "2005-02-08",
@@ -282,7 +289,18 @@ def main():
                 E[eid].update(seatsTotal=175, seatsBy={"land": FT_SEATS[eid]})
             if typ == "ep":
                 E[eid].update(seatsTotal=sum(EP_SEATS[eid].values()), seatsBy={"land": EP_SEATS[eid]})
-            if typ == "rv":
+            if typ == "rv" and eid == "rv2025":
+                # runde 14: i 2025 blev der valgt FIRE regionsråd (134 medlemmer). Region Østdanmark = Hovedstaden + Sjælland.
+                # Mandaterne er de officielle (Danmarks Statistik / valg.dk via lex.dk); Psykiatri-Listen (P) er lagt i «L – Øvrige lister».
+                by = {"region-oestdanmark": dict(RV2025_SEATS["region-oestdanmark"]), "region-midtjylland": dict(RV2025_SEATS["region-midtjylland"]),
+                      "region-syddanmark": dict(RV2025_SEATS["region-syddanmark"]), "region-nordjylland": dict(RV2025_SEATS["region-nordjylland"])}
+                land = {}
+                for s_ in by.values():
+                    for p_, m_ in s_.items():
+                        land[p_] = land.get(p_, 0) + m_
+                by["land"] = land
+                E[eid].update(seatsTotal=134, seatsBy=by, regions4=True)
+            elif typ == "rv":
                 by = {}
                 for rid in sorted({"region-" + r.replace("Region ", "").lower().replace("æ", "ae") for r in REGIONS}):
                     v = nat([kom[c]["results"][eid] for c in codes if "region-" + kom[c]["region"].replace("Region ", "").lower().replace("æ", "ae") == rid])

@@ -273,9 +273,11 @@
     if (byId[id]) {
       const k = byId[id];
       a = { id, type: 'kommune', label: k.name + ' Kommune', short: k.name, seats: k.seats, kommuner: [k], results: k.results, region: k.region, regionId: regOf(k) };
-    } else if (id === 'land' || REG.some(r => r.id === id)) {
-      const list = id === 'land' ? KOM : KOM.filter(k => regOf(k) === id);
-      const rg = REG.find(r => r.id === id);
+    } else if (id === 'land' || id === 'region-oestdanmark' || REG.some(r => r.id === id)) {
+      /* runde 14: Region Østdanmark (Hovedstaden + Sjælland) – valgt første gang ved regionsrådsvalget 2025 */
+      const OE = id === 'region-oestdanmark';
+      const list = id === 'land' ? KOM : OE ? KOM.filter(k => regOf(k) === 'region-hovedstaden' || regOf(k) === 'region-sjaelland') : KOM.filter(k => regOf(k) === id);
+      const rg = OE ? { id, name: 'Region Østdanmark', short: 'Østdanmark' } : REG.find(r => r.id === id);
       a = { id, type: id === 'land' ? 'land' : 'region', label: id === 'land' ? 'Hele landet' : rg.name, short: id === 'land' ? 'Hele landet' : rg.short, kommuner: list, seats: list.reduce((t, k) => t + k.seats, 0), results: {} };
       Object.keys(ELS).forEach(v => { a.results[v] = aggregate(list, v); const sb = ELS[v].seatsBy; if (sb) a.results[v].mandates = Object.assign({}, sb[id] || {}); });
     }
@@ -571,9 +573,12 @@
   }
 
   function resultat(parts, q) {
+    const valg = ELS[q.valg] ? q.valg : DEFAULT_VALG;
+    /* runde 14: regionsrådsvalg 2025 – Hovedstaden og Sjælland blev valgt samlet som Region Østdanmark; ved andre valg findes Østdanmark ikke */
+    const rid = ELS[valg].regions4 && (parts[1] === 'region-hovedstaden' || parts[1] === 'region-sjaelland') ? 'region-oestdanmark' : !ELS[valg].regions4 && parts[1] === 'region-oestdanmark' ? 'region-hovedstaden' : parts[1];
+    if (rid !== parts[1]) { setTimeout(() => location.replace(resultHref(rid, valg)), 0); parts = [parts[0], rid].concat(parts.slice(2)); }
     const k = getArea(parts[1]);
     if (!k) return ikkeMed([], { side: 'Ukendt område' });
-    const valg = ELS[q.valg] ? q.valg : DEFAULT_VALG;
     if (parts[2] && k.type === 'kommune') return omraadePage(k, parts[2], valg);
     let sort = q.sort === 'alpha' ? 'alpha' : 'size';
     const R = k.results[valg], prevId = ELS[valg].prev, P = prevId ? k.results[prevId] : null;
@@ -613,7 +618,7 @@
         h('td', { class: 'num' }, fmtN(r.votes), P ? h('small', { class: 'dsub' }, sgn(r.dv) + ' stemmer') : null), h('td', { class: 'num' }, fmtP(r.share)),
         P ? h('td', { class: 'num' }, dDelta(r.ds, ' %-p', 1)) : null,
         hasM ? h('td', {}, h('div', { class: 'bar' }, h('i', { style: `width:${Math.max(r.m / maxM * 180, r.m ? 6 : 0)}px;background:${r.color}` }), h('strong', {}, String(r.m)))) : null,
-        P && hasM ? h('td', { class: 'num' }, h('span', { class: 'delta ' + (r.d > 0 ? 'up' : r.d < 0 ? 'down' : 'zero'), 'aria-label': r.d === 0 ? 'uændret' : (r.d > 0 ? r.d + ' flere' : -r.d + ' færre') }, r.d === 0 ? '0' : (r.d > 0 ? '▲ +' + r.d : '▼ −' + (-r.d)))) : null);
+        P && hasM ? h('td', { class: 'num' }, r.d == null ? h('span', { class: 'delta zero', 'aria-label': 'ingen sammenligning' }, '–') : h('span', { class: 'delta ' + (r.d > 0 ? 'up' : r.d < 0 ? 'down' : 'zero'), 'aria-label': r.d === 0 ? 'uændret' : (r.d > 0 ? r.d + ' flere' : -r.d + ' færre') }, r.d === 0 ? '0' : (r.d > 0 ? '▲ +' + r.d : '▼ −' + (-r.d)))) : null);
     }
     sortRows(rows0, sort).forEach(r => tbody.append(rowEl(r)));
     const bSize = h('button', { class: 'pill', type: 'button', 'aria-pressed': String(sort === 'size') }, 'Størst først');
@@ -643,7 +648,7 @@
       el.append(subTable(k, valg));
     } else if (k.type !== 'kommune') {
       el.append(h('section', { class: 'regtop', 'aria-label': 'Kort og kommuner' },
-        mapCard({ valg, region: k.type === 'region' ? k.id : null, title: k.type === 'region' ? 'Kommunerne i ' + k.short : 'Alle kommuner' }),
+        mapCard({ valg, region: k.type === 'region' && k.id !== 'region-oestdanmark' ? k.id : null, title: k.type === 'region' ? 'Kommunerne i ' + k.short : 'Alle kommuner' }),
         h('div', { class: 'panel' }, h('h3', { style: 'margin-bottom:8px' }, 'Hent tallene for ' + (k.type === 'region' ? 'regionen' : 'hele landet')),
           h('p', { style: 'color:var(--muted);margin-bottom:16px' }, `Få nøgletal eller resultat pr. parti for alle ${k.kommuner.length} kommuner som regneark.`),
           h('a', { class: 'btn', href: href('/data', k.type === 'region' ? { scope: 'regioner', r: k.id, valg } : { scope: 'land', valg }) }, k.type === 'region' ? 'Hent data for regionen' : 'Hent data for hele landet'),

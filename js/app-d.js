@@ -27,6 +27,10 @@
 
     /* ---------- områder og resultater ---------- */
     const isKV = v => !!ELS[v];
+    /* runde 14: ved regionsrådsvalget 2025 var der fire regioner – Hovedstaden og Sjælland blev valgt samlet som Region Østdanmark (47 mandater) */
+    const OEST = 'region-oestdanmark';
+    const regsFor = v => ELS[v] && ELS[v].regions4 ? REG.filter(r => r.id !== 'region-hovedstaden' && r.id !== 'region-sjaelland').concat([{ id: OEST, name: 'Region Østdanmark', short: 'Østdanmark' }]) : REG;
+    const regFor = (id, v) => !id ? id : ELS[v] && ELS[v].regions4 ? (id === 'region-hovedstaden' || id === 'region-sjaelland' ? OEST : id) : (id === OEST ? 'region-hovedstaden' : id);
     const levelOf = id => id === 'land' ? 'land' : sk[id] ? 'storkreds' : byId[id] ? 'kommune' : 'region';
     /* har valget mandater i dette område? (fx ingen ved regionsrådsvalg i en kommune) */
     const hasSeatsHere = (valg, id) => (valg === 'fv' && sk[id]) || seatsAt(valg, levelOf(id));
@@ -44,7 +48,7 @@
     const KREDS_SCOPES = ['land', 'alle-ld', 'alle-sk', 'alle-ok', 'alle-kom'];
     const areaSet = (valg, doing) => {
       if (doing === 'hente' && kredsGeo(valg)) return KREDS_SCOPES.filter(x => x !== 'alle-ok' || valg === 'fv');
-      const base = ['land'].concat(REG.map(r => r.id), komSorted.map(k => k.id));
+      const base = ['land'].concat(regsFor(valg).map(r => r.id), komSorted.map(k => k.id));
       if (valg === 'fv' && doing === 'se') return base.concat(FV.storkredse.map(x => x.id));
       return doing === 'hente' ? base.concat(['alle-reg', 'alle-kom']) : base;
     };
@@ -54,7 +58,7 @@
       if (id === 'alle-kom') return 'alle 98 kommuner';
       if (id === 'alle-ld') return 'de 3 landsdele';
       if (id === 'alle-sk') return 'de 10 storkredse';
-      if (id === 'alle-ok') return 'alle opstillingskredse';
+      if (id === 'alle-ok') return 'alle 92 opstillingskredse';
       if (sk[id]) return sk[id].name;
       const a = H.getArea(id); return a ? (a.type === 'kommune' ? a.short : a.label) : id;
     }
@@ -102,6 +106,7 @@
     function normalize(st, changed, old) {
       if (!['se', 'sammenlign', 'hente'].includes(st.do)) st.do = 'se';
       if (!ELNAME[st.valg]) st.valg = LATEST;
+      st.omr = regFor(st.omr, st.valg); st.omr2 = regFor(st.omr2, st.valg); st.omr3 = regFor(st.omr3, st.valg);
       if (!areaSet(st.valg, st.do).includes(st.omr)) st.omr = 'land';
       if (!['mand', 'stem', 'valgte'].includes(st.hv)) st.hv = 'mand';
       if (st.hv === 'valgte' && !HAS_CAND(st.valg)) st.hv = 'mand';
@@ -123,10 +128,10 @@
           const older = l.slice(l.indexOf(st.valg) + 1);
           if (!older.includes(st.valg2)) st.valg2 = older[0] || st.valg;
         } else {
-          const pool = st.cm === 'kom' ? komSorted.map(k => k.id) : REG.map(r => r.id);
+          const pool = st.cm === 'kom' ? komSorted.map(k => k.id) : regsFor(st.valg).map(r => r.id);
           const L = [st.omr, st.omr2, st.omr3].filter((x, i, a) => x && pool.includes(x) && a.indexOf(x) === i);
-          if (!L.length) L.push(st.cm === 'kom' ? (byId[st.omr2] ? st.omr2 : loadFoc() || 'kobenhavn') : (regOfKom2(st.omr) || 'region-hovedstaden'));
-          if (L.length < 2) L.push(st.cm === 'kom' ? nearKom(L[0], L)[0] : ({ 'region-hovedstaden': 'region-sjaelland', 'region-sjaelland': 'region-hovedstaden', 'region-syddanmark': 'region-midtjylland', 'region-midtjylland': 'region-nordjylland', 'region-nordjylland': 'region-midtjylland' })[L[0]] || REG.map(r => r.id).find(r => !L.includes(r)));
+          if (!L.length) L.push(st.cm === 'kom' ? (byId[st.omr2] ? st.omr2 : loadFoc() || 'kobenhavn') : (regFor(regOfKom2(st.omr) || 'region-hovedstaden', st.valg)));
+          if (L.length < 2) L.push(st.cm === 'kom' ? nearKom(L[0], L)[0] : ({ 'region-hovedstaden': 'region-sjaelland', 'region-sjaelland': 'region-hovedstaden', 'region-syddanmark': 'region-midtjylland', 'region-midtjylland': 'region-nordjylland', 'region-nordjylland': 'region-midtjylland', [OEST]: 'region-syddanmark' })[L[0]] || pool.find(r => !L.includes(r)));
           st.omr = L[0]; st.omr2 = L[1]; st.omr3 = null; st.valg2 = st.valg;
         }
       }
@@ -284,7 +289,7 @@
       return btn;
     }
     const areaGroups = (valg, doing) => [{ items: [['land', 'hele landet']].concat(doing === 'hente' ? [['alle-reg', 'alle regioner'], ['alle-kom', 'alle 98 kommuner']] : []) },
-        { label: doing === 'hente' ? 'Kommunerne i en region' : 'Regioner', items: REG.map(r => [r.id, r.name]) }]
+        { label: doing === 'hente' ? 'Kommunerne i en region' : 'Regioner', items: regsFor(valg).map(r => [r.id, r.name]) }]
       .concat(valg === 'fv' && doing === 'se' ? [{ label: 'Storkredse (folketingsvalg)', items: FV.storkredse.map(x => [x.id, x.name]) }] : [], [{ label: 'Kommuner', items: komSorted.map(k => [k.id, k.name]) }]);
     const lumOf = hex => { const n = parseInt(String(hex).replace('#', ''), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255].map(v => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }).reduce((t, v, i) => t + v * [0.2126, 0.7152, 0.0722][i], 0); };
     const inkOn = c => { const L = lumOf(c), cw = 1.05 / (L + 0.05), ci = (L + 0.05) / (lumOf('#0F1E3A') + 0.05); return ci > cw ? '#0F1E3A' : '#fff'; };
@@ -400,7 +405,7 @@
       const out = [];
       const add = (nm, reg, k) => { const m = seatsAt(valg, k.type || 'kommune'); H.partyRows(k, valg).sort((a, b) => b.m - a.m || b.votes - a.votes).forEach(r => out.push([nm, reg, r.p, r.name, r.votes, +r.share.toFixed(2), m ? r.m : '', m && r.d != null ? r.d : '', r.ds == null ? '' : +r.ds.toFixed(2)])); };
       if (id === 'alle-kom') KOM.slice().sort((a, b) => a.name.localeCompare(b.name, 'da')).forEach(k => add(k.name, k.region, k));
-      else if (id === 'alle-reg') REG.forEach(r => add(r.name, r.name, H.getArea(r.id)));
+      else if (id === 'alle-reg') regsFor(valg).forEach(r => add(r.name, r.name, H.getArea(r.id)));
       else if (!agg && id.startsWith('region-')) H.getArea(id).kommuner.slice().sort((a, b) => a.name.localeCompare(b.name, 'da')).forEach(k => add(k.name, k.region, k));
       else { const a = H.getArea(id); add(areaLabel(id) === 'hele landet' ? 'Hele landet' : a.type === 'kommune' ? a.short : a.label, a.type === 'kommune' ? a.region : '', a); }
       return out;
@@ -435,7 +440,7 @@
       } else if (id === 'alle-ld') LANDSDELE.forEach(l => add(l.name, '', l.name, '', komOf(l.sk), skSeats(l.sk)));
       else if (id === 'alle-sk') FV.storkredse.forEach(s => add(s.name, ldOfSk[s.id].name, ldOfSk[s.id].name, s.name, komOf([s.id]), skSeats([s.id])));
       else if (id === 'alle-kom') komSorted.forEach(k => { const s = sk[skOfKom[k.id]]; add(k.name, s.name, ldOfSk[s.id].name, s.name, [k], null); });
-      else if (id === 'alle-ok') FV.kredse.forEach(k => { /* opstillingskredse: forenklet inddeling med opdigtede tal, kun Folketingsvalg 2026 */
+      else if (id === 'alle-ok') FV.kredse.forEach(k => { /* de 92 opstillingskredse, kun Folketingsvalg 2026 (stemmer i delte kommuner er et skøn) */
         const s = sk[k.sk], valid = k.valid || Object.values(k.votes).reduce((t, n) => t + n, 0);
         Object.keys(k.votes).filter(p => k.votes[p] > 0).sort((a, b) => k.votes[b] - k.votes[a])
           .forEach(p => out.push([k.name, s.name, p, PN(p), k.votes[p], +(k.votes[p] / valid * 100).toFixed(2), '', '', '', '', '', ldOfSk[s.id].name, s.name]));
@@ -532,7 +537,12 @@
         const ks = kr.kom.map(id => byId[id]).filter(Boolean), w = ks.reduce((t, k) => t + k.results.fv.electorate, 0) || 1;
         let x = 0, y = 0; ks.forEach(k => { const [px, py] = GEO.P(k.lat, k.lon), f = k.results.fv.electorate / w; x += px * f; y += py * f; });
         const sib = kr.kom.length === 1 ? multi[kr.kom[0]] : null;
-        if (sib && sib.length > 1) { const i = sib.indexOf(kr.id), ang = -Math.PI / 2 + i * 2 * Math.PI / sib.length, rr = 4 + sib.length * 1.6; x += Math.cos(ang) * rr; y += Math.sin(ang) * rr; }
+        if (sib && sib.length > 1) {
+          /* runde 14: de rigtige kredse ligger omtrent, hvor de hører til (Nord op, Syd ned; Københavns bydele efter kortet) */
+          const DIR = { 'nord': [0, -1], 'syd': [0, 1], 'ost': [1, 0], 'vest': [-1, 0], 'osterbro': [.6, -.8], 'sundbyvester': [.15, .95], 'indre-by': [.75, 0], 'sundbyoster': [.75, .7], 'norrebro': [-.1, -.6], 'utterslev': [-.5, -.95], 'bronshoj': [-1, -.45], 'valby': [-.8, .55], 'vesterbro': [-.2, .2], 'falkoner': [0, -1], 'slots': [0, 1], 'ronne': [-1, 0], 'aakirkeby': [.7, .2] };
+          const key = Object.keys(DIR).find(d => kr.id === d || kr.id.endsWith('-' + d)), i = sib.indexOf(kr.id), ang = -Math.PI / 2 + i * 2 * Math.PI / sib.length;
+          const [dx, dy] = key ? DIR[key] : [Math.cos(ang), Math.sin(ang)], rr = sib.length > 4 ? 5.5 : 4 + sib.length * 1.6; x += dx * rr; y += dy * rr;
+        }
         o[kr.id] = [x, y];
       });
       return o;
@@ -610,7 +620,7 @@
       const { mx, valg, vis, zoom, counted, sel } = o, NS = 'http://www.w3.org/2000/svg', uid = 'lv' + Math.random().toString(36).slice(2, 7);
       const mk = (tag, at) => { const e = document.createElementNS(NS, tag); for (const k in at) if (at[k] != null) e.setAttribute(k, at[k]); return e; };
       const units = liveUnits(valg, mx.ok), geom = liveGeom(mx.ok ? 'ok' : 'kom', units.map(u => ({ id: u.id, x: u.x, y: u.y })));
-      const dimU = u => zoom && !u.reg.includes(zoom), isPend = u => !mx.ok && counted && !counted(u.ent.id);
+      const foc = o.focus || null, dimU = u => (zoom && !u.reg.includes(zoom)) || (foc && !u.reg.some(r => foc.includes(r))), isPend = u => !mx.ok && counted && !counted(u.ent.id);
       const defs = svg.querySelector('defs');
       LANDS.forEach((L, i) => defs.append(mk('clipPath', { id: uid + 'L' + i }, null)) || null);
       LANDS.forEach((L, i) => { const cp = defs.querySelector('#' + uid + 'L' + i); cp.append(mk('path', { d: 'M' + L.map(p => p.map(v => v.toFixed(1)).join(',')).join('L') + 'Z' })); });
@@ -678,7 +688,7 @@
 
     function fancyMap(opts, a, b, cmp) {
       const valg = ST.valg;
-      const zoom = cmp ? null : (a && a.startsWith('region-') ? a : (a && byId[a] ? regOfKom(a) : null));
+      const zoom = cmp ? null : (a === OEST ? null : a && a.startsWith('region-') ? a : (a && byId[a] ? regOfKom(a) : null)); /* Østdanmark har ingen egen flade på det skematiske kort */
       const svg = GEO.renderMap(Object.assign({}, opts, zoom ? { region: zoom } : {}));
       svg.classList.add('dmap2');
       svg.querySelectorAll('title').forEach(t => t.remove());
@@ -719,7 +729,7 @@
         circles.forEach(c => c.classList.add('ghost'));
         ringG.style.display = 'none';
         const selL = mx.ok ? null : (a && byId[a] ? a : null);
-        LV = liveLayer(svg, { mx, valg, vis: opts.vis, zoom, counted: opts.counted, sel: selL });
+        LV = liveLayer(svg, { mx, valg, vis: opts.vis, zoom, counted: opts.counted, sel: selL, focus: !cmp && a === OEST ? ['region-hovedstaden', 'region-sjaelland'] : null });
         const lvKey = [valg, opts.vis, mx.id, mx.ok, zoom].join('|'); if (MS.lvKey !== lvKey) { LV.layer.classList.add('intro'); MS.lvKey = lvKey; }
         Object.entries(LV.hitEls).forEach(([id, g]) => { const c = byC[id]; if (!c) return; g.style.cursor = 'pointer';
           g.addEventListener('mouseenter', () => { c.dispatchEvent(new Event('mouseenter')); LV.hovOn(id); });
@@ -992,7 +1002,7 @@
           const lagSeg = ST.valg === 'fv' ? h('span', { class: 'ml-lag', role: 'group', 'aria-label': 'Kortets inddeling' }, [['kom', 'Kommuner'], ['ok', 'Opstillingskredse']].map(([v, t]) => h('button', { type: 'button', 'aria-pressed': String(ST.lag === v), onclick: () => { ST.lag = v; if (v === 'ok' && ST.kort === 'frem') ST.kort = 'parti'; log('map-lag', v); setHash(); drawAnswer(); } }, t))) : null;
           opts.control = h('span', { class: 'ml-ctl' }, h('label', { class: 'ml-t', for: 'mapmetric' }, 'Kortet viser'), sel, lagSeg);
           /* runde 12: kortet som indgang – fra hele landet over region og kommune ned til afstemningsstedet (produktejeren 12:25–16:28) */
-          const lv = levelOf(ST.omr), regId = lv === 'region' ? ST.omr : lv === 'kommune' ? regOfKom(ST.omr) : null;
+          const lv = levelOf(ST.omr), regId = lv === 'region' ? ST.omr : lv === 'kommune' ? regFor(regOfKom(ST.omr), ST.valg) : null;
           const step = (t, f, on, lab) => h('button', { type: 'button', class: 'mq', 'aria-current': on ? 'location' : null, 'aria-label': lab || t, onclick: f }, t);
           const sep = () => h('span', { class: 'mq-sep', 'aria-hidden': 'true' }, '›');
           const trail = [step('Danmark', opts.onLand, ST.omr === 'land', 'Vis hele landet')];
@@ -1063,18 +1073,18 @@
           const FC = fileCols(ST.valg, ids, rows), fHead = FC.map(x => x[0]), fRows = rows.map(r => FC.map(x => r[x[1]] == null ? '' : r[x[1]]));
           const scope = ids === 'land' ? 'land' : ids === 'alle-reg' ? 'reg' : ids === 'alle-kom' ? 'kom' : ids === 'alle-ld' ? 'ld' : ids === 'alle-sk' ? 'sk' : ids === 'alle-ok' ? 'ok' : ids.startsWith('region-') ? 'regkom' : 'en';
           const nOk = FV.kredse.length;
-          const desc = ids === 'land' ? `én række for hvert ${pw} i hele landet` : ids === 'alle-kom' ? `én række for hvert ${pw} i hver af de 98 kommuner` : ids === 'alle-reg' ? 'én række for hvert parti i hver af de fem regioner'
+          const desc = ids === 'land' ? `én række for hvert ${pw} i hele landet` : ids === 'alle-kom' ? `én række for hvert ${pw} i hver af de 98 kommuner` : ids === 'alle-reg' ? `én række for hvert parti i hver af de ${regsFor(ST.valg).length === 4 ? 'fire' : 'fem'} regioner`
             : scope === 'ld' ? `én række for hvert ${pw} i hver af de 3 landsdele` : scope === 'sk' ? `én række for hvert ${pw} i hver af de 10 storkredse` : scope === 'ok' ? `én række for hvert parti i hver af de ${nOk} opstillingskredse`
             : scope === 'regkom' ? `én række for hvert parti i hver af de ${H.getArea(ids).kommuner.length} kommuner i ${areaIn(ids)}` : 'én række for hvert parti i ' + areaIn(ids);
           const stage = hentStage; /* 0: kun valget · 1: + hvilke tal · 2: + format, knap og forhåndsvisning (Kristian: «meget tal på én gang») */
           setLede(stage === 0 ? 'Vælg først, hvilket valg du vil hente tal fra.' : stage === 1 ? `Vælg nu, hvilke tal fra ${lowerFirst(ELNAME[ST.valg])} du vil have.` : `Du får én fil med ${fmtN(rows.length)} rækker: ${desc}.`);
           const refocus = sel => requestAnimationFrame(() => { const f = answer.querySelector(sel); if (f) f.focus(); });
           const opt = (k, t, sub, on, pressed) => sub === '' ? h('button', { type: 'button', 'data-opt': k, 'aria-pressed': String(pressed), onclick: () => { if (!['excel', 'csv'].includes(k)) hentStage = 2; on(); refocus(`[data-opt="${k}"]`); } }, t) : h('button', { type: 'button', class: 'opt', 'data-opt': k, 'aria-pressed': String(pressed), onclick: () => { if (!['excel', 'csv'].includes(k)) hentStage = 2; on(); refocus(`[data-opt="${k}"]`); } }, h('strong', {}, t), h('small', {}, sub));
-          const firstReg = REG[REG.findIndex(r => r.id === 'region-hovedstaden')] || REG[0];
+          const firstReg = regsFor(ST.valg).find(r => r.id === regFor('region-hovedstaden', ST.valg)) || REG[0];
           const fvM = ST.valg === 'fv' ? ', med kreds- og tillægsmandater' : '';
           const TAL = kg ? {
             land: `Ét samlet tal pr. ${pw}${fvM}.`, ld: `Ét tal pr. ${pw} pr. landsdel${fvM}.`, sk: `Ét tal pr. ${pw} pr. storkreds${fvM}.`,
-            ok: 'Ét tal pr. parti pr. opstillingskreds. I prototypen er kredsene en forenklet inddeling med opdigtede tal.',
+            ok: 'Ét tal pr. parti i hver af de 92 opstillingskredse. Hvor en kommune er delt mellem flere kredse, er stemmerne i prototypen et skøn.',
             kom: `Stemmerne optalt i hver kommune, med storkreds og landsdel. Kommunen er ikke et valgniveau ved ${typeWord(ST.valg)}, så der er ingen mandater.`,
           } : { land: 'Ét samlet tal pr. parti.', reg: 'Ét tal pr. parti pr. region.', kom: 'Ét tal pr. parti pr. kommune – til statistik.', regkom: 'Ét tal pr. parti pr. kommune i regionen.', en: 'Kun tallene for kommunen. Tryk på feltet, og skriv kommunens navn.' };
           /* runde 11: ved kredsvalg vælges landsdele, storkredse og opstillingskredse i stedet for regioner (P03 15:58–17:38, produktejeren 17:02–18:30) */
@@ -1082,17 +1092,17 @@
             opt('land', 'Hele landet', '', () => update('omr', { omr: 'land' }), stage > 1 && scope === 'land'),
             opt('ld', '3 landsdele', '', () => update('omr', { omr: 'alle-ld' }), stage > 1 && scope === 'ld'),
             opt('sk', '10 storkredse', '', () => update('omr', { omr: 'alle-sk' }), stage > 1 && scope === 'sk'),
-            ST.valg === 'fv' ? opt('ok', 'Opstillingskredse', '', () => update('omr', { omr: 'alle-ok' }), stage > 1 && scope === 'ok') : null,
+            ST.valg === 'fv' ? opt('ok', '92 opstillingskredse', '', () => update('omr', { omr: 'alle-ok' }), stage > 1 && scope === 'ok') : null,
             opt('kom', '98 kommuner', '', () => update('omr', { omr: 'alle-kom' }), stage > 1 && scope === 'kom'))
           : h('div', { class: 'seg2 wrap tal', role: 'group', 'aria-label': 'Hvilke tal?' },
             opt('land', 'Hele landet', '', () => update('omr', { omr: 'land' }), stage > 1 && scope === 'land'),
-            opt('reg', '5 regioner', '', () => update('omr', { omr: 'alle-reg' }), stage > 1 && scope === 'reg'),
+            opt('reg', regsFor(ST.valg).length + ' regioner', '', () => update('omr', { omr: 'alle-reg' }), stage > 1 && scope === 'reg'),
             opt('kom', '98 kommuner', '', () => update('omr', { omr: 'alle-kom' }), stage > 1 && scope === 'kom'),
             opt('regkom', 'Kommunerne i en region', '', () => update('omr', { omr: scope === 'regkom' ? ids : firstReg.id }), stage > 1 && scope === 'regkom'),
             opt('en', 'Én kommune', '', () => update('omr', { omr: scope === 'en' ? ids : (loadFoc() || 'horsholm') }), stage > 1 && scope === 'en'));
           let sub1 = null;
           if (stage > 1 && (scope === 'regkom' || scope === 'en')) {
-            const items = scope === 'regkom' ? REG.map(r => [r.id, r.name]) : komSorted.map(k => [k.id, k.name]);
+            const items = scope === 'regkom' ? regsFor(ST.valg).map(r => [r.id, r.name]) : komSorted.map(k => [k.id, k.name]);
             /* runde 10: kommunen vælges i et felt med søgning (98 kommuner er for mange at scrolle i); regionen er stadig en almindelig liste */
             let sel;
             if (scope === 'en') { sel = slot('Kommune', [{ items }], ids, v => { update('omr', { omr: v }); refocus('#hsel'); }, 'hk'); sel.id = 'hsel'; sel.classList.add('dsel', 'ksel'); }
@@ -1114,7 +1124,7 @@
             .concat(fHead.includes('Ændring i andel (procentpoint)') && pvName ? [`Ændringerne er målt i forhold til ${pvName}.`] : [])
             .concat(fHead.includes('Heraf kredsmandater') ? ['Kredsmandaterne fordeles i storkredsene. Tillægsmandaterne udjævner, så partiernes mandater passer med stemmerne på landsplan.'] : [])
             .concat(kg && scope === 'kom' ? [`Kommunen er ikke et valgniveau ved ${typeWord(ST.valg)}. Stemmerne opgøres i landsdele, storkredse og opstillingskredse, og kolonnerne Landsdel og Storkreds viser, hvor kommunen hører til.`] : [])
-            .concat(scope === 'ok' ? ['Opstillingskredsene er i prototypen en forenklet inddeling, og tallene er opdigtede (fordelt fra kommunernes officielle tal).'] : [])
+            .concat(scope === 'ok' ? ['Opstillingskredsene er de 92 rigtige. Hvor en kommune er delt mellem flere kredse (fx København, Aarhus og Aalborg), er stemmerne i prototypen et skøn ud fra kommunens officielle tal.'] : [])
             .concat(['Prototype til bachelorprojekt – ikke den officielle Valg.dk.']);
           const btn = h('button', { class: 'dbtn hbtn', type: 'button', disabled: running ? '' : null, onclick: () => {
             if (ST.fmt === 'excel') {
@@ -1284,7 +1294,7 @@
         } else {
           const kom = ST.cm === 'kom', L = [ST.omr, ST.omr2, ST.omr3].filter(Boolean);
           s3t = kom ? 'Hvilke to kommuner?' : 'Hvilke to regioner?';
-          const pool = kom ? komSorted.map(k => [k.id, k.name]) : REG.map(r => [r.id, r.name]);
+          const pool = kom ? komSorted.map(k => [k.id, k.name]) : regsFor(ST.valg).map(r => [r.id, r.name]);
           const setAt = (i, v) => { const M = L.slice(); const j = M.indexOf(v); if (j >= 0) M[j] = M[i]; M[i] = v; update('omr2', { omr: M[0], omr2: M[1] }); };
           const chips = L.map((id, i) => {
             const b = slot(`${kom ? 'Kommune' : 'Region'} ${i + 1}`, [{ items: pool }], id, v => { setAt(i, v); refocus(`[data-k="ca${i}"]`); }, 'ca' + i); b.classList.add('cchip'); b.insertAdjacentHTML('afterbegin', `<span class="ck" style="background:${CKEY[i]}" aria-hidden="true"></span>`);
