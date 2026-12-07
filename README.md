@@ -306,3 +306,9 @@ Prototypen indeholder bevidst ingen fotos eller videoer, fordi de ikke kunne hen
 2. **Log hvert billede i kildelogen (bilag 14.6):** titel, ophavsperson, URL, licens, dato hentet og hvor det bruges. Skriv kreditering i `alt`-teksten eller i en billedtekst.
 3. Billeder skal have meningsfuld `alt`-tekst, og videoer skal have undertekster.
 4. Husk at prototypen ikke må kunne forveksles med den officielle valg.dk, så brug ikke officielle logoer eller pressefotos af rigtige politikere uden tilladelse.
+## Runde 14 (7.12): Excel-filer, hurtigere kort og kortets farve
+
+- **Excel overalt:** Alle «Hent til Excel»-knapper giver nu et rigtigt regneark (.xlsx) via `XLSX.report` / `xlDownload` i `js/xlsx.js` (før: semikolon-CSV på de fleste sider). Fanerne er: **Overblik** (titel, kilde, dato, nøgletal pr. parti med partifarver og «Sådan bruger du filen»), **Data** (Excel-tabel med fast overskrift, filtre, stribede rækker og talformater – klar til pivottabeller) og, når filen har flere områder, **Andel pr. område** og **Mandater pr. område** (ét område pr. række, ét parti pr. kolonne, farveskala pr. parti). Kolonnen «Valg» er med i Data, så flere filer kan lægges sammen. Udskrift: overskriften gentages, siden er tilpasset bredden, og der er sidetal i bunden. CSV-valget i Hent data er uændret.
+- **Kortet lagger ikke længere:** Prikkortet tegner ~3.500 prikker som ca. 75 SVG-stier i stedet for ~3.500 `<circle>`-elementer (DOM-elementer i kortet: 4.006 → 544). Zoom og træk opdaterer højst én gang pr. skærmbillede, og kortets størrelse måles ikke længere ved hver bevægelse (det tvang browseren til at genberegne layout).
+- **Kortets baggrund** har samme farve som headeren (`--slate`, #3F5061); land, grænser og tekst er justeret, så kontrasten holder.
+- **Tal i overskriften** har nu tusindtalsseparator (fx «623 af 2.432 mandater» ved kommunalvalg).

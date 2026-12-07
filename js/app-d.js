@@ -354,7 +354,7 @@
         return t;
       }
       const running = valg === 'kv2025' && LIVE.on && LIVE.n < KOM.length;
-      let t = running && R.type !== 'kommune' ? `Optællingen er i gang: ${R.nCounted} af ${R.nTotal} kommuner er optalt. Foreløbigt er ${PN(top.p)} største parti i ${where} med ${top.m} af ${R.seats} mandater.` : `${PN(top.p)} er største parti i ${where} med ${top.m} af ${R.seats} mandater${top.share != null ? ` (${fmtP(top.share)} af stemmerne)` : ''}${!running && top.d != null && ELS[valg].prev ? (top.d === 0 ? ', det samme som ved ' : `, ${Math.abs(top.d)} ${Math.abs(top.d) === 1 ? 'mandat' : 'mandater'} ${top.d > 0 ? 'flere' : 'færre'} end ved `) + lowerFirst(ELS[ELS[valg].prev].name) : ''}.`;
+      let t = running && R.type !== 'kommune' ? `Optællingen er i gang: ${R.nCounted} af ${R.nTotal} kommuner er optalt. Foreløbigt er ${PN(top.p)} største parti i ${where} med ${fmtN(top.m)} af ${fmtN(R.seats)} mandater.` : `${PN(top.p)} er største parti i ${where} med ${fmtN(top.m)} af ${fmtN(R.seats)} mandater${top.share != null ? ` (${fmtP(top.share)} af stemmerne)` : ''}${!running && top.d != null && ELS[valg].prev ? (top.d === 0 ? ', det samme som ved ' : `, ${fmtN(Math.abs(top.d))} ${Math.abs(top.d) === 1 ? 'mandat' : 'mandater'} ${top.d > 0 ? 'flere' : 'færre'} end ved `) + lowerFirst(ELS[ELS[valg].prev].name) : ''}.`;
       const gain = R.rows.filter(r => r.d != null).sort((a, b) => b.d - a.d)[0];
       if (gain && gain.d > 0 && gain.p !== top.p) t += ` Størst fremgang: ${PN(gain.p)} (${sgn(gain.d)} ${gain.d === 1 ? 'mandat' : 'mandater'} siden ${lowerFirst(ELS[ELS[valg].prev].name)}).`;
       if (R.turnout) t += ` Valgdeltagelsen var ${fmtP(R.turnout)}.`;
@@ -381,8 +381,8 @@
         const mb = mOf(B, tA.p), d = tA.m - mb;
         t = tA.p === tB.p ? `${PN(tA.p)} fik flest mandater i ${where} ved begge valg: ${tA.m} ${pa} mod ${mb} ${pb}${d === 0 ? ', altså lige mange.' : `, altså ${Math.abs(d)} ${mand(Math.abs(d))} ${d > 0 ? 'flere' : 'færre'}.`}`
           : `${PN(tA.p)} fik flest mandater ${pa} (${tA.m}), mens ${PN(tB.p)} fik flest ${pb} (${tB.m}).`;
-      } else t = tA.p === tB.p ? `${PN(tA.p)} er største parti begge steder: ${tA.m} af ${A.seats} mandater ${pa} og ${tB.m} af ${B.seats} ${pb}.`
-        : `${PN(tA.p)} er største parti ${pa} med ${tA.m} af ${A.seats} mandater, og ${PN(tB.p)} er største parti ${pb} med ${tB.m} af ${B.seats}.`;
+      } else t = tA.p === tB.p ? `${PN(tA.p)} er største parti begge steder: ${fmtN(tA.m)} af ${fmtN(A.seats)} mandater ${pa} og ${fmtN(tB.m)} af ${fmtN(B.seats)} ${pb}.`
+        : `${PN(tA.p)} er største parti ${pa} med ${fmtN(tA.m)} af ${fmtN(A.seats)} mandater, og ${PN(tB.p)} er største parti ${pb} med ${fmtN(tB.m)} af ${fmtN(B.seats)}.`;
       const ps = [...new Set(A.rows.concat(B.rows).map(r => r.p))];
       const big = ps.map(p => ({ p, a: shOf(A, p), b: shOf(B, p) })).sort((x, y) => Math.abs(y.a - y.b) - Math.abs(x.a - x.b))[0];
       if (big && Math.abs(big.a - big.b) >= 0.1) t += ` Største forskel i stemmeandel: ${PN(big.p)} (${fmtP(big.a)} ${pa} mod ${fmtP(big.b)} ${pb}).`;
@@ -455,15 +455,12 @@
     /* runde 11: «Excel» i Hent data giver et rigtigt regneark (.xlsx) i stedet for semikolon-CSV.
        P03 (1.12): analytikeren vil have rå tal med filtre i toppen – farver er ikke vigtige. Derfor: én række pr. parti og område,
        filter og fast overskrift på fanen «Data», ingen partifarver, og en fane «Om filen» med kilde og forklaring. */
-    function hentWorkbook(head, rows, title, notes) {
-      const C = XLSX.col;
-      const sty = head.map(t => /^Ændring i andel/.test(t) ? 'dpct' : /^Ændring/.test(t) ? 'dint' : /^Andel/.test(t) ? 'pct' : /^Stemmer$|mandater$|^Mandater$/i.test(t) ? 'int' : 'text');
-      const widths = head.map(t => /^(Område|Storkreds|Landsdel|Region)$/.test(t) ? 26 : /^(Parti|Svar)$/.test(t) ? 7 : /navn|tekst/.test(t) ? 30 : /^Ændring/.test(t) ? 15 : 12);
-      const data = { name: 'Data', widths, freeze: 1, tabSelected: true, filter: `A1:${C(head.length - 1)}${rows.length + 1}`, heights: { 0: 32 },
-        rows: [head.map(t => ({ v: t, s: 'headl' }))].concat(rows.map(r => r.map((v, i) => v === '' || v == null ? null : { v, s: sty[i] }))) };
-      const om = { name: 'Om filen', widths: [120], grid: false,
-        rows: [[{ v: title, s: 'title' }], [{ v: `Kilde: Danmarks Statistik. Hentet fra Valg.dk (prototype) ${new Date().toLocaleDateString('da-DK')}.`, s: 'note' }], []].concat(notes.map(t => [{ v: t, s: 'text' }])) };
-      return XLSX.blob([data, om]);
+    function hentWorkbook(head, rows, title, notes, valgName, desc) {
+      /* runde 14: samme fælles regneark som de andre Excel-knapper – Overblik med nøgletal, Data som Excel-tabel og brede tabeller pr. område */
+      return XLSX.report({ title, subtitle: 'Endeligt resultat · tal fra Danmarks Statistik',
+        info: [['Valg', valgName], ['Indhold', desc]],
+        notes: notes.filter(t => !/^Prototype|^Fanen «Data»/.test(t)),
+        head: ['Valg'].concat(head), rows: rows.map(r => [valgName].concat(r)) });
     }
 
     /* ============================ KORTET (v8) ============================
@@ -599,7 +596,7 @@
       return (GEOM[key] = g);
     }
     const DOTS_CACHE = {};
-    const PER_DOT = 1000;
+    const PER_DOT = 1000, DOT_PASSES = 6;
     /* lagets enheder: kommuner eller opstillingskredse, med midtpunkt, stemmer og region */
     function liveUnits(valg, ok) {
       if (ok) return FV.kredse.map(kr => ({ id: 'ok:' + kr.id, x: okPos[kr.id][0], y: okPos[kr.id][1], ent: kr, V: kr.votes, valid: kr.valid, reg: kr.kom.map(regOfKom), kom: kr.kom }));
@@ -620,7 +617,7 @@
       const hitEls = {};
       units.forEach(u => {
         const c = geom.cells[u.id]; if (!c) return;
-        const pend = isPend(u), fill = pend ? '#3A4B60' : mx.fill(u.ent), op = dimU(u) ? .28 : 1;
+        const pend = isPend(u), fill = pend ? '#5A6C7E' : mx.fill(u.ent), op = dimU(u) ? .28 : 1;
         if (vis === 'areal') c.parts.forEach(pt => flat.append(partEl(pt, { fill, opacity: op, class: 'lcell' })));
         const hg = mk('g', { 'data-id': u.id, class: 'lh' }); c.parts.forEach(pt => hg.append(partEl(pt, { fill: 'transparent' }))); hit.append(hg); hitEls[u.id] = hg;
       });
@@ -628,7 +625,7 @@
       let nDots = 0;
       const dotsOf = {};
       if (vis === 'mennesker') {
-        const frag = document.createDocumentFragment();
+        const frag = document.createDocumentFragment(), buckets = {};
         units.forEach(u => {
           if (isPend(u)) return;
           const ck = (mx.ok ? 'ok' : 'kom') + '|' + valg + '|' + u.id;
@@ -642,8 +639,15 @@
           }
           const single = mx.id === 'parti' ? null : mx.fill(u.ent), op = dimU(u) ? .22 : 1;
           dotsOf[u.id] = D0.length; nDots += D0.length;
-          D0.forEach(([x, y, p]) => frag.append(mk('circle', { cx: x.toFixed(2), cy: y.toFixed(2), r: '1.3', fill: single || (D.parties[p] || {}).color || '#999', 'fill-opacity': op })));
+          /* runde 14 (kortet laggede): prikkerne tegnes som få stier i stedet for ~3.500 <circle>-elementer.
+             Hver prik er et nul-langt linjestykke med runde ender; prikkernes størrelse styres af gruppens stroke-width.
+             Prikkerne fordeles på DOT_PASSES lag, så partierne stadig ligger blandet og ikke ét parti dækker resten i byerne. */
+          D0.forEach(([x, y, p], i) => { const col = single || (D.parties[p] || {}).color || '#999', key = (i % DOT_PASSES) + '|' + col + '|' + op;
+            (buckets[key] || (buckets[key] = [])).push('M' + x.toFixed(2) + ' ' + y.toFixed(2) + 'h.01'); });
         });
+        Object.keys(buckets).sort((a, b) => +a.split('|')[0] - +b.split('|')[0]).forEach(key => { const [, col, op] = key.split('|');
+          frag.append(mk('path', { d: buckets[key].join(''), stroke: col, 'stroke-opacity': op === '1' ? null : op })); });
+        dotsG.setAttribute('stroke-width', '2.6'); dotsG.setAttribute('stroke-linecap', 'round'); dotsG.setAttribute('fill', 'none');
         dotsG.append(frag);
       }
       if (sel && hitEls[sel]) geom.cells[sel].parts.forEach(pt => outl.append(partEl(pt, { fill: 'none', class: 'lsel' })));
@@ -736,7 +740,9 @@
       }
       const lblG = document.createElementNS(SVGNS, 'g'); lblG.setAttribute('class', 'klabels'); svg.append(lblG);
       const lbls = circles.map(c => { const k0 = entOf(c.dataset.id); if (!k0) return null; const k = { id: c.dataset.id, name: k0.name }; const t = document.createElementNS(SVGNS, 'text'); t.setAttribute('class', 'klabel'); t.textContent = k.name; lblG.append(t); return { c, k, t, cx: +c.getAttribute('cx'), cy: +c.getAttribute('cy') }; }).filter(Boolean);
-      const scaleNow = () => { const r = svg.getBoundingClientRect(); return r.width && r.height ? Math.min(r.width / cur[2], r.height / cur[3]) : 1; };
+      /* runde 14: kortets størrelse i pixel ændrer sig ikke, når man zoomer – derfor gemmes den i stedet for at måle (og tvinge layout) ved hver bevægelse */
+      let box = null;
+      const scaleNow = () => { if (!box || !box[0]) { const r = svg.getBoundingClientRect(); box = [r.width, r.height]; } return box[0] && box[1] ? Math.min(box[0] / cur[2], box[1] / cur[3]) : 1; };
       const zoomF = () => FULL[2] / cur[2];
       function paintLabels() {
         if (!svg.isConnected) return;
@@ -758,7 +764,7 @@
       function applyR() {
         const k = Math.min(1, Math.pow(zoomF(), -.62)), sc = svg.isConnected ? scaleNow() : 0;
         circles.forEach(c => { let r = baseR[c.dataset.id] * k; if (sc) r = Math.max(r, 3.4 / sc); c.setAttribute('r', r.toFixed(2)); });
-        if (LV && LV.dotsG) { const dr = Math.max(.4, 1.3 * Math.pow(zoomF(), -.6)).toFixed(2); if (LV.dr !== dr) { LV.dr = dr; LV.dotsG.querySelectorAll('circle').forEach(d => d.setAttribute('r', dr)); } }
+        if (LV && LV.dotsG) { const dw = (2 * Math.max(.4, 1.3 * Math.pow(zoomF(), -.6))).toFixed(2); if (LV.dw !== dw) { LV.dw = dw; LV.dotsG.setAttribute('stroke-width', dw); } }
         marks.forEach(([id, c, ring]) => ring.setAttribute('r', (+c.getAttribute('r') + (sc ? 3 / sc : 3 * k)).toFixed(2)));
       }
       /* bokslen med en indsigt og en streg ind til stedet (som i mockuppen 4.12) */
@@ -788,12 +794,15 @@
         const cx2 = Math.max(0, Math.min(FULL[2], cxm)), cy2 = Math.max(0, Math.min(FULL[3], cym));
         cur = [cx2 - w / 2, cy2 - hh / 2, w, hh];
         if (w >= FULL[2] - .01) cur = FULL.slice();
-        svg.setAttribute('viewBox', cur.map(n => n.toFixed(2)).join(' '));
-        MS.user = cur.slice(); MS.userKey = ukey; MS.vb = svg.getAttribute('viewBox');
-        svg.style.touchAction = zoomF() > 1.05 ? 'none' : 'pan-y';
-        zin.disabled = cur[2] <= MINW + .01; zout.disabled = cur[2] >= FULL[2] - .01;
-        applyR(); paintLabels(); placeCo();
+        MS.user = cur.slice(); MS.userKey = ukey; MS.vb = cur.map(n => n.toFixed(2)).join(' ');
+        /* højst én opdatering pr. skærmbillede, selv om hjulet eller musen sender mange hændelser */
+        if (!vbRaf) vbRaf = requestAnimationFrame(() => { vbRaf = 0; if (!svg.isConnected) return;
+          svg.setAttribute('viewBox', cur.map(n => n.toFixed(2)).join(' '));
+          svg.style.touchAction = zoomF() > 1.05 ? 'none' : 'pan-y';
+          zin.disabled = cur[2] <= MINW + .01; zout.disabled = cur[2] >= FULL[2] - .01;
+          applyR(); paintLabels(); placeCo(); });
       }
+      let vbRaf = 0;
       const zoomBy = f => setVB(cur[0] + cur[2] * (1 - f) / 2, cur[1] + cur[3] * (1 - f) / 2, cur[2] * f);
       const toSvg = (cx, cy) => { const m = svg.getScreenCTM(); if (!m) return { x: cur[0] + cur[2] / 2, y: cur[1] + cur[3] / 2 }; const p = svg.createSVGPoint(); p.x = cx; p.y = cy; return p.matrixTransform(m.inverse()); };
       wrap.addEventListener('wheel', e => {
@@ -823,7 +832,7 @@
       zin.disabled = cur[2] <= MINW + .01; zout.disabled = cur[2] >= FULL[2] - .01; svg.style.touchAction = zoomF() > 1.05 ? 'none' : 'pan-y';
       applyR();
       requestAnimationFrame(() => { applyR(); paintLabels(); placeCo(); });
-      if (window.ResizeObserver) { const ro = new ResizeObserver(() => { if (!svg.isConnected) { ro.disconnect(); return; } paintLabels(); placeCo(); }); ro.observe(wrap); }
+      if (window.ResizeObserver) { const ro = new ResizeObserver(() => { if (!svg.isConnected) { ro.disconnect(); return; } box = null; applyR(); paintLabels(); placeCo(); }); ro.observe(wrap); }
       circles.forEach(c => {
         const k = entOf(c.dataset.id); if (!k) return;
         const show = () => {
@@ -1093,7 +1102,7 @@
           const step3 = h('div', { class: 'seg2', role: 'group', 'aria-label': 'Hvilket format?' },
             opt('excel', 'Excel', '', () => update('fmt', { fmt: 'excel' }), ST.fmt === 'excel'),
             opt('csv', 'CSV', '', () => update('fmt', { fmt: 'csv' }), ST.fmt === 'csv'));
-          const fmtHint = ST.fmt === 'excel' ? 'Regneark (.xlsx) med filtre i første række. Tal fra Danmarks Statistik.' : 'Til R, Python eller SPSS. Tal fra Danmarks Statistik.';
+          const fmtHint = ST.fmt === 'excel' ? 'Regneark (.xlsx) med overblik, filtre og en tabel pr. område. Tal fra Danmarks Statistik.' : 'Til R, Python eller SPSS. Tal fra Danmarks Statistik.';
           const stepEl = (n, t, ...kids) => h('section', { class: 'hstep' }, h('h3', {}, h('span', { class: 'hn', 'aria-hidden': 'true' }, String(n)), t), ...kids);
           const pvName = ELS[ST.valg].prev ? ELNAME[ELS[ST.valg].prev] : null;
           const fileNotes = [`Fanen «Data» har ${desc}. Brug filtrene i første række til at vælge fx ${pw === 'svar' ? 'et svar' : 'et parti'} eller et område.`,
@@ -1105,7 +1114,7 @@
             .concat(['Prototype til bachelorprojekt – ikke den officielle Valg.dk.']);
           const btn = h('button', { class: 'dbtn hbtn', type: 'button', disabled: running ? '' : null, onclick: () => {
             if (ST.fmt === 'excel') {
-              const fil = `valg-${ids}-${ST.valg}.xlsx`, a = h('a', { href: URL.createObjectURL(hentWorkbook(fHead, fRows, `${ELNAME[ST.valg]}: ${desc}`, fileNotes)), download: fil });
+              const fil = `valg-${ids}-${ST.valg}.xlsx`, a = h('a', { href: URL.createObjectURL(hentWorkbook(fHead, fRows, `${ELNAME[ST.valg]}: ${desc}`, fileNotes, ELNAME[ST.valg], desc)), download: fil });
               document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); log('export', fil);
             } else download(`valg-${ids}-${ST.valg}.csv`, csv(fHead, fRows, { sep: ',', dec: '.' }));
             say.textContent = 'Filen er hentet.'; btn.classList.add('done'); btn.querySelector('.bl').textContent = 'Filen er hentet'; log('hent', ids + ' ' + ST.valg);
@@ -1223,9 +1232,7 @@
         const sheet1 = { name: 'Sammenligning', widths: w1, rows, merges, freeze: headRow, grid: false, tabSelected: true, heights: { 0: 24, [headRow - 2]: dif.length && (tid ? 'Ændring' : 'Forskel').length + nA.length + nB.length + 6 > dif.length * 15 ? 32 : 20, [headRow - 1]: 32 } };
         /* fane 2: lang form */
         const dHead = ['Valg'].concat(HEAD), dRows = cols.flatMap(c => exportRows(c.id, c.valg, true).map(r => [ELNAME[c.valg]].concat(r)));
-        const dsty = ['text', 'text', 'text', 'text', 'text', 'int', 'pct', 'seat', 'dint', 'dpct'];
-        const sheet2 = { name: 'Data', widths: [22, 16, 22, 7, 30, 11, 11, 10, 12, 14], freeze: 1, filter: `A1:${C(dHead.length - 1)}${dRows.length + 1}`, heights: { 0: 32 },
-          rows: [dHead.map(t => ({ v: t, s: 'headl' }))].concat(dRows.map(r => r.map((v, i) => i === 3 && D.parties[v] ? { v, fill: D.parties[v].color } : { v, s: dsty[i] }))) };
+        const sheet2 = XLSX.table('Data', dHead, dRows, null, { tname: 'Valgdata' }); /* runde 14: Excel-tabel med filtre og striber */
         return XLSX.blob([sheet1, sheet2]);
       }
       function cmpDesc() {

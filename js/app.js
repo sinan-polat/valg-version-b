@@ -244,7 +244,7 @@
       h('div', { class: 'stat' }, h('div', { class: 'lbl' }, 'Stemmer'), h('div', { class: 'val' }, fmtN(votes))))));
     el.append(h('div', { class: 'toolbar' }, h('h2', { style: 'font-size:22px' }, `Kommuner (${rowsAll.length})`), h('span', { class: 'spacer' }),
       h('label', { for: 'psort', style: 'color:var(--muted);font-size:14px' }, 'Sortér efter'), sel, shareBtn(), printBtn(),
-      h('button', { class: 'btn secondary small', type: 'button', onclick: () => download(fname('.csv'), csv(exHead, exRows(), { sep: ';', dec: ',' })) }, '⬇ Hent til Excel')));
+      h('button', { class: 'btn secondary small', type: 'button', onclick: () => xlDownload(fname('.xlsx'), exHead, exRows()) }, '⬇ Hent til Excel')));
     el.append(h('div', { class: 'tbl-wrap', style: 'max-height:600px;overflow:auto' }, h('table', { class: 'tbl' }, h('caption', { class: 'sr-only' }, `${P.name} i kommunerne`),
       h('thead', {}, h('tr', {}, ['Kommune', 'Stemmer', 'Andel', 'Mandater'].map((t, i) => h('th', { scope: 'col', class: i ? 'num' : '' }, t)))), tbody)));
     el.append(h('p', { class: 'source' }, 'Kilde: Danmarks Statistik. Søgning på kandidater er ikke med i prototypen.'));
@@ -532,7 +532,7 @@
     const head = ['Region', 'Kommune', 'Afstemningsområde', 'Valgberettigede', 'Afgivne stemmer', 'Valgdeltagelse (%)'];
     return h('section', { class: 'section', 'aria-labelledby': 'h-areas' },
       h('div', { class: 'toolbar' }, h('h2', { id: 'h-areas', style: 'font-size:22px' }, `Afstemningsområder (${list.length})`), h('span', { class: 'spacer' }), h('label', { for: 'areasort', style: 'color:var(--muted);font-size:14px' }, 'Sortér efter'), sel,
-        h('button', { class: 'btn secondary small', type: 'button', onclick: () => download(`afstemningsomraader-${k.id}-${valg}.csv`, csv(head, list.map(a => [k.region, k.name, a.name, a.electorate, a.cast, +(a.cast / a.electorate * 100).toFixed(1)]), { sep: ';', dec: ',' })) }, '⬇ Hent til Excel')),
+        h('button', { class: 'btn secondary small', type: 'button', onclick: () => xlDownload(`afstemningsomraader-${k.id}-${valg}.xlsx`, head, list.map(a => [k.region, k.name, a.name, a.electorate, a.cast, +(a.cast / a.electorate * 100).toFixed(1)])) }, '⬇ Hent til Excel')),
       h('p', { style: 'color:var(--muted);margin:-4px 0 14px' }, 'Se, hvordan der blev stemt på de enkelte afstemningsområder i kommunen. Stemmetallene kan genfindes ved optællingen på afstemningsstedet.'),
       h('div', { class: 'tbl-wrap' }, h('table', { class: 'tbl' }, h('caption', { class: 'sr-only' }, 'Afstemningsområder i ' + k.label),
         h('thead', {}, h('tr', {}, ['Afstemningsområde', 'Valgberettigede', 'Afgivne stemmer', 'Valgdeltagelse', 'Største parti'].map((t, i) => h('th', { scope: 'col', class: i > 0 && i < 4 ? 'num' : '' }, t)))), tbody)));
@@ -561,7 +561,7 @@
         h('div', { class: 'stat' }, h('div', { class: 'lbl' }, 'Valgberettigede'), h('div', { class: 'val' }, fmtN(a.electorate))),
         h('div', { class: 'stat' }, h('div', { class: 'lbl' }, 'Afgivne stemmer'), h('div', { class: 'val' }, fmtN(a.cast))))),
       h('div', { class: 'toolbar' }, h('h2', { style: 'font-size:22px' }, 'Stemmer pr. parti'), h('span', { class: 'spacer' }),
-        h('button', { class: 'btn secondary small', type: 'button', onclick: () => download(fname('.csv'), csv(exHead, exRows(), { sep: ';', dec: ',' })) }, '⬇ Hent til Excel'), shareBtn(), printBtn()),
+        h('button', { class: 'btn secondary small', type: 'button', onclick: () => xlDownload(fname('.xlsx'), exHead, exRows()) }, '⬇ Hent til Excel'), shareBtn(), printBtn()),
       h('div', { class: 'tbl-wrap' }, h('table', { class: 'tbl' }, h('caption', { class: 'sr-only' }, `Stemmer pr. parti i ${a.name}`),
         h('thead', {}, h('tr', {}, h('th', { scope: 'col' }, 'Parti'), h('th', { scope: 'col', class: 'num' }, 'Stemmer'), h('th', { scope: 'col', class: 'num' }, 'Andel'), pa ? h('th', { scope: 'col', class: 'num' }, 'Ændring andel') : null)),
         h('tbody', {}, rows.map(r => h('tr', { class: 'row' }, h('td', {}, h('span', { class: 'pletter', style: `background:${r.color}`, 'aria-hidden': 'true' }, r.p), r.name),
@@ -633,7 +633,7 @@
     const exHead = ['Parti', 'Partinavn', 'Stemmer', 'Andel (%)', 'Mandater'].concat(P ? ['Ændring i mandater ift. ' + ELS[prevId].name, 'Ændring i stemmer ift. ' + ELS[prevId].name, 'Ændring i andel (%-point)'] : []);
     const fname = ext => `valgresultat-${k.id}-${valg}${ext}`;
     el.append(h('div', { class: 'toolbar' }, h('span', { class: 'lab', id: 'sortlab' }, 'Sortér partier'), h('div', { class: 'pills', role: 'group', 'aria-labelledby': 'sortlab' }, bSize, bAlpha), h('span', { class: 'spacer' }),
-      h('button', { class: 'btn secondary small', type: 'button', onclick: () => download(fname('.csv'), csv(exHead, exportRows(), { sep: ';', dec: ',' })) }, '⬇ Hent til Excel'),
+      h('button', { class: 'btn secondary small', type: 'button', onclick: () => xlDownload(fname('.xlsx'), exHead, exportRows()) }, '⬇ Hent til Excel'),
       h('button', { class: 'btn secondary small', type: 'button', onclick: () => download(fname('-data.csv'), csv(exHead, exportRows(), { sep: ',', dec: '.' })) }, '⬇ CSV (UTF-8)'), shareBtn(), printBtn()));
     el.append(live);
     el.append(h('div', { class: 'tbl-wrap' }, h('table', { class: 'tbl' }, h('caption', { class: 'sr-only' }, `Resultat for ${k.label}, ${ELS[valg].name}`),
@@ -806,7 +806,7 @@
         opt('scope', 'kommuner', scope, 'Udvalgte kommuner', 'Vælg selv enkelte kommuner', () => { scope = 'kommuner'; drawScope(); refresh(); })), scopeBody),
       h('div', { class: 'step' }, h('div', { class: 'lab' }, h('b', {}, '4'), 'Hvilket valg?'), valgBoxes),
       h('div', { class: 'step' }, h('div', { class: 'lab' }, h('b', {}, '5'), 'Filformat'), h('div', { class: 'optcards' },
-        opt('format', 'excel', format, 'Excel', 'Semikolon og decimalkomma – åbner direkte i dansk Excel', () => { format = 'excel'; refresh(); }),
+        opt('format', 'excel', format, 'Excel', 'Regneark (.xlsx) med overblik, filtre og tabeller – åbner direkte i Excel', () => { format = 'excel'; refresh(); }),
         opt('format', 'csv', format, 'CSV (UTF-8)', 'Komma og decimalpunktum – til analyse og import', () => { format = 'csv'; refresh(); }))));
 
     const sum = h('aside', { class: 'sumcard', 'aria-label': 'Dit udtræk' });
@@ -818,7 +818,7 @@
       const dl = h('button', { class: 'btn', type: 'button', disabled: !ok, onclick: () => {
         const b = build();
         const name = `valgdata-${scope === 'land' ? 'hele-landet' : scope === 'regioner' ? [...regs].map(r => r.replace('region-', '')).join('-') : b.ks.length + '-kommuner'}-${indhold}${niveau === 'omr' ? '-afstemningsomraader' : ''}`;
-        download(name + (format === 'excel' ? '.csv' : '-data.csv'), csv(b.head, b.rows, format === 'excel' ? { sep: ';', dec: ',' } : { sep: ',', dec: '.' }));
+        if (format === 'excel') xlDownload(name + '.xlsx', b.head, b.rows); else download(name + '-data.csv', csv(b.head, b.rows, { sep: ',', dec: '.' }));
       } }, '⬇ Hent ' + (format === 'excel' ? 'til Excel' : 'som CSV'));
       sum.innerHTML = '';
       sum.append(h('h2', {}, 'Dit udtræk'),
@@ -917,7 +917,7 @@
     bBars.addEventListener('click', () => show('bars')); bTab.addEventListener('click', () => show('table'));
     const fname = ext => `sammenligning-${ids.join('-')}-${valg}-${key}${ext}`;
     el.append(h('div', { class: 'toolbar' }, h('div', { class: 'pills', role: 'group', 'aria-label': 'Visning' }, bBars, bTab), h('span', { class: 'spacer' }),
-      h('button', { class: 'btn small', type: 'button', onclick: () => download(fname('.csv'), csv(head, rows, { sep: ';', dec: ',' })) }, '⬇ Hent som Excel'),
+      h('button', { class: 'btn small', type: 'button', onclick: () => xlDownload(fname('.xlsx'), head, rows) }, '⬇ Hent som Excel'),
       h('button', { class: 'btn secondary small', type: 'button', onclick: () => download(fname('-data.csv'), csv(head, rows, { sep: ',', dec: '.' })) }, '⬇ CSV (UTF-8)'), pngBtn(() => ({ svg: chartPanel.querySelector('svg'), title: title + ' – ' + MAAL[maal] + ' (' + ELS[valg].name + ')', legend: series.map(se => ({ name: se.name, color: se.color })), fname: fname('.png') })), shareBtn(), printBtn()));
     el.append(chartPanel, tablePanel);
     el.append(h('p', { class: 'source' }, 'Kilde: Danmarks Statistik (stemmer pr. kommune); afstemningsområderne er opdigtede. ', h('a', { href: href('/sammenlign', { a: ids[0], b: ids[1], c: ids[2], valg, maal }) }, 'Skift områder eller valg'), ' · ', h('a', { href: '#/data' }, 'Skal du hente tal for flere områder? Gå til Hent data')));
@@ -1016,7 +1016,7 @@
       body.append(h('div', { class: 'tbl-wrap', style: 'margin-top:20px' }, h('table', { class: 'tbl' }, h('caption', { class: 'sr-only' }, 'Opsummering pr. opgave og version'),
         h('thead', {}, h('tr', {}, head.map((t, i) => h('th', { scope: 'col', class: i > 1 ? 'num' : '' }, t)))),
         h('tbody', {}, trows.map(r => h('tr', {}, r.map((v, i) => h('td', { class: i > 1 ? 'num' : '' }, i < 3 ? String(v) : f1(v)))))))));
-      body.append(h('div', { class: 'toolbar' }, h('span', { class: 'spacer' }), h('button', { class: 'btn secondary small', type: 'button', onclick: () => download('testopsummering.csv', csv(head, trows.map(r => r.map((v, i) => i < 3 ? v : (v == null ? '' : +v.toFixed(2)))), { sep: ';', dec: ',' })) }, '⬇ Hent opsummering (Excel)')));
+      body.append(h('div', { class: 'toolbar' }, h('span', { class: 'spacer' }), h('button', { class: 'btn secondary small', type: 'button', onclick: () => xlDownload('testopsummering.xlsx', head, trows.map(r => r.map((v, i) => i < 3 ? v : (v == null ? '' : +v.toFixed(2))))) }, '⬇ Hent opsummering (Excel)')));
       body.append(h('p', { class: 'source' }, 'Små stikprøver (3–5 pr. gruppe): brug tallene til at pege på mønstre, ikke som statistisk bevis.'));
       const ans = all.filter(r => r.opgave && r.opgave !== 'SUS').slice().reverse();
       body.append(h('h2', { style: 'margin-top:28px' }, 'Alle besvarelser'), h('p', { class: 'source' }, 'Nyeste først. Svar og noter er skrevet af facilitatoren under testen.'),

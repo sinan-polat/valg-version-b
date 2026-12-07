@@ -1033,3 +1033,26 @@ body[data-ver="d"] .hdr-btn.tvlink:hover{background:#F4EFC9;color:var(--ink)}
 .mapbox.dark .mapdrill .mq:hover{color:#fff;background:rgba(255,255,255,.06)}
 .mapbox.dark .mapdrill .mq[aria-current]{background:transparent;color:#fff;font-weight:700;text-decoration:none}
 .mapbox.dark .mapdrill .mq-sel{text-decoration:none;border:1px solid rgba(255,255,255,.22);padding:0 4px;min-height:24px;margin-left:2px}
+
+/* ===================== Runde 14 (7.12): kortet i samme farve som headeren, og prikker som stier ===================== */
+.mapbox.dark{background:var(--slate,#3F5061);color:#E6ECF2}
+.mapbox.dark .dmap2 g.reg,.mapbox.dark .dmap2 g.reg path[fill]{fill:#52667A}
+.mapbox.dark .dmap2 g.reg{stroke:#687D92}
+.mapbox.dark .dmap2 g.reg:hover{fill:#5B7085}
+.mapbox.dark .dmap2 .borders path{stroke:#6E8398}
+.mapbox.dark .dmap2 .rlabel{fill:#D3DCE5;stroke:var(--slate,#3F5061)}
+.mapbox.dark .dmap2 .klabel{stroke:var(--slate,#3F5061)}
+.mapbox.dark .dmap2 .bub:not(.ghost){stroke:var(--slate,#3F5061)}
+.mapbox.dark.v-areal .dmap2 .rlabel{stroke:var(--slate,#3F5061)}
+.dmap2.lv .lcell{stroke:var(--slate,#3F5061)}
+.dmap2.lv .ldots path{vector-effect:none}
+.mapbox.dark .mapdrill .mq-sel,.mapbox.dark .maplegend .ml-sel{background:var(--slate,#3F5061)}
+.mapbox.dark .mapdrill .mq-sep{color:#B3C0CD}
+.mapbox.dark .mapdrill .mq-hint,.mapbox.dark .maplegend{color:#D3DCE5}
+.mapbox.dark .ml-lag button{color:#D3DCE5}
+.mapbox.dark .mapzoom .mz{background:rgba(47,61,75,.92);border-color:rgba(255,255,255,.3)}
+.mapbox.dark .mapzoom .mz:hover:not(:disabled){background:#2F3D4B}
+.mapvis button{color:#E6ECF2}
+.mapbox.dark .mapvis button[aria-pressed="true"],.mapbox.dark .ml-lag button[aria-pressed="true"]{color:var(--slate,#3F5061)}
+.mapco{background:rgba(47,61,75,.95);color:#E0E7EE}
+.mapco .co-x{color:#C3CFDB}
