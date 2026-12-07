@@ -1529,21 +1529,37 @@
     /* ============================ HEADER OG NAVIGATION ============================ */
     /* menuen i D: ordnet efter formål (rapportens F4), samme rækkefølge som hovedmenuen */
     window.VXD.drawer = () => {
-      const lk = (hr, t, d) => h('a', { href: hr, class: 'dl' }, h('strong', {}, t), d ? h('small', {}, d) : null);
-      const grp = (t, ...links) => h('section', { class: 'dgrp' }, t ? h('h3', {}, t) : null, h('div', { class: 'dlinks' }, links));
-      return [S.closeBtn(), h('h2', { class: 'layer-h' }, 'Menu'),
-        grp(null,
-          lk('#/?do=se', 'Resultater', 'Mandater og stemmer for landet, en region eller din kommune'),
-          lk('#/?do=sammenlign', 'Sammenlign', 'To områder side om side'),
-          lk('#/?do=hente', 'Hent data', 'Valgtal som Excel- eller CSV-fil i tre trin'),
-          lk(href('/kredse', { valg: 'fv' }), 'Kandidater og kredse', 'Hvem stillede op, og hvem blev valgt')),
-        grp('Mere',
-          lk('#/?do=se&hv=valgte', 'Hvem er valgt ind?', 'De valgte med flest personlige stemmer'),
-          lk('#/storskaerm', 'Storskærm', 'Til valgcaféen og projektoren'),
-          lk('#/metode', 'Hvordan fordeles mandaterne?', 'Forklaret uden fagsprog')),
-        grp('Om valg.dk', lk('#/om-valg', 'Om valg.dk'), lk('#/tilgaengelighed', 'Tilgængelighedserklæring'), lk('#/privatliv', 'Privatlivspolitik'), lk('#/sitemap', 'Sitemap'))];
+      /* runde 14: menuen med ikoner, tydelig markering af hvor man er, og «Om valg.dk» som små links nederst */
+      const IC = {
+        se: 'M3 20V10M9 20V4M15 20v-8M21 20V8', sammenlign: 'M7 7h13m0 0-4-4m4 4-4 4M17 17H4m0 0 4-4m-4 4 4 4', hente: 'M12 4v11m0 0-4-4m4 4 4-4M5 20h14',
+        kredse: 'M8 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm8 0a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM2.5 20a5.5 5.5 0 0 1 11 0m-.5-1a5.5 5.5 0 0 1 8.5-.5',
+        valgte: 'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM2 21a7 7 0 0 1 14 0m1-10 2 2 4-4', tv: 'M3.5 4.5h17a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1h-17a1 1 0 0 1-1-1v-10a1 1 0 0 1 1-1ZM8 20.5h8M12 16.5v4',
+        metode: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Zm-2.5-11.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17h.01' };
+      const svg = d => `<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`;
+      const hsh = location.hash || '#/', q = new URLSearchParams(hsh.split('?')[1] || ''), route = (hsh.replace(/^#\/?/, '').split(/[/?]/)[0]) || '';
+      const here = k => k === 'valgte' ? route === 'valgt' || (route === '' && q.get('side') === 'valgte')
+        : k === 'kredse' ? ['kredse', 'storkreds', 'kreds', 'kandidat'].includes(route) : k === 'tv' ? route === 'storskaerm' : k === 'metode' ? route === 'metode'
+        : route === '' && (q.get('do') || 'se') === k && q.get('side') !== 'valgte';
+      const item = (k, hr, t, d) => {
+        const a = h('a', { href: hr, class: 'mn-i' + (here(k) ? ' on' : ''), 'aria-current': here(k) ? 'page' : null },
+          h('span', { class: 'mn-ic' }), h('span', { class: 'mn-t' }, h('strong', {}, t), d ? h('small', {}, d) : null), h('span', { class: 'mn-go', 'aria-hidden': 'true' }, '›'));
+        a.querySelector('.mn-ic').innerHTML = svg(IC[k]); return a;
+      };
+      const grp = (t, cls, ...links) => h('section', { class: 'mn-g ' + (cls || ''), 'aria-label': t || 'Hovedmenu' }, t ? h('h3', { class: 'mn-h' }, t) : null, h('div', { class: 'mn-l' }, links));
+      return [S.closeBtn(), h('h2', { class: 'layer-h mn-title' }, 'Menu'),
+        grp(null, 'mn-main',
+          item('se', '#/?do=se', 'Resultater', 'Mandater og stemmer for landet, en region eller din kommune'),
+          item('sammenlign', '#/?do=sammenlign', 'Sammenlign', 'To områder side om side – eller samme sted over tid'),
+          item('hente', '#/?do=hente', 'Hent data', 'Valgtal som Excel- eller CSV-fil i tre trin'),
+          item('kredse', href('/kredse', { valg: 'fv' }), 'Kandidater og kredse', 'Hvem stillede op, og hvem blev valgt')),
+        grp('Genveje', 'mn-more',
+          item('valgte', `#/?do=se&omr=${encodeURIComponent(route === '' && q.get('omr') && !q.get('omr').startsWith('alle') ? q.get('omr') : 'land')}&valg=${['kv2025', 'fv'].includes(q.get('valg')) ? q.get('valg') : 'kv2025'}&side=valgte`, /* bliver i samme område */ 'Hvem er valgt ind?', 'De valgte med flest personlige stemmer'),
+          item('tv', '#/storskaerm', 'Storskærm', 'Til valgcaféen og projektoren'),
+          item('metode', '#/metode', 'Hvordan fordeles mandaterne?', 'Reglerne forklaret uden fagsprog')),
+        h('section', { class: 'mn-g mn-about', 'aria-label': 'Om valg.dk' }, h('h3', { class: 'mn-h' }, 'Om valg.dk'),
+          h('ul', { class: 'mn-small' }, [['#/om-valg', 'Om valg.dk'], ['#/tilgaengelighed', 'Tilgængelighed'], ['#/privatliv', 'Privatlivspolitik'], ['#/sitemap', 'Sitemap'], ['#/driftstatus', 'Driftstatus']].map(([hr, t]) => h('li', {}, h('a', { href: hr }, t)))))];
     };
-    const bn = $('.proto-banner'); if (bn) bn.innerHTML = '<span class="lg">Prototype til bachelorprojekt – ikke den officielle Valg.dk. Valgtal fra Danmarks Statistik; afstemningsområder og kandidater er opdigtede.</span><span class="sh">Prototype – ikke officiel · tal fra DST</span>';
+    const bn = $('.proto-banner'); if (bn) bn.innerHTML = '<span class="lg">Prototype til bachelorprojekt – ikke den officielle Valg.dk. Valgtallene er Danmarks Statistiks; afstemningsområder og kandidatnavne er opdigtede.</span><span class="sh">Prototype – ikke officiel · tal fra DST</span>';
     const hdrIn = $('.site-header .in');
     const navD = h('nav', { class: 'nav-d', 'aria-label': 'Hovedmenu' },
       [['#/?do=se', 'Resultater', 'se', 'M3 20V10M9 20V4M15 20v-8M21 20V8'], ['#/?do=sammenlign', 'Sammenlign', 'sammenlign', 'M7 7h13m0 0-4-4m4 4-4 4M17 17H4m0 0 4-4m-4 4 4 4'], ['#/?do=hente', 'Hent data', 'hente', 'M12 4v11m0 0-4-4m4 4 4-4M5 20h14'], ['#/kredse', 'Kandidater og kredse', 'kredse', 'M8 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm8 0a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM2.5 20a5.5 5.5 0 0 1 11 0m-.5-1a5.5 5.5 0 0 1 8.5-3.5']].map(([hr, t, k, ic]) => {

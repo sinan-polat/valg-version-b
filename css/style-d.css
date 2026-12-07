@@ -1057,3 +1057,32 @@ body[data-ver="d"] .hdr-btn.tvlink:hover{background:#F4EFC9;color:var(--ink)}
 .mapco{background:rgba(47,61,75,.95);color:#E0E7EE}
 .mapco .co-x{color:#C3CFDB}
 .mapco .co-p i{box-shadow:0 0 0 1.5px rgba(255,255,255,.9);flex:none}
+
+/* ===================== Runde 14: menuen i højre side ===================== */
+body[data-ver="d"] .layer.side{width:min(420px,100%);padding:22px 20px 28px;display:flex;flex-direction:column}
+body[data-ver="d"] .mn-title{font-size:22px;margin:4px 6px 14px;padding-right:56px}
+.mn-g{padding:10px 0;border-top:1px solid var(--hair,#E3E7EC)}
+.mn-g.mn-main{border-top:0;padding-top:0}
+.mn-h{margin:6px 8px 6px;font:600 11.5px/1.2 var(--font);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.mn-l{display:flex;flex-direction:column;gap:2px}
+.mn-i{display:grid;grid-template-columns:40px minmax(0,1fr) 16px;align-items:center;gap:12px;padding:10px 10px;border-radius:12px;text-decoration:none;color:var(--ink);min-height:56px;position:relative;transition:background .15s}
+.mn-i:hover{background:#F1F3F6;color:var(--ink)}
+.mn-i:focus-visible{outline:3px solid #F2E9A6;outline-offset:1px;background:#F1F3F6}
+.mn-ic{width:40px;height:40px;border-radius:10px;display:grid;place-items:center;background:#EEF1F5;color:var(--slate,#3F5061);transition:background .15s,color .15s}
+.mn-i:hover .mn-ic{background:#E3E8EE}
+.mn-t{display:flex;flex-direction:column;gap:2px;min-width:0}
+.mn-t strong{font:600 16px/1.25 var(--font)}
+.mn-t small{font:400 13px/1.35 var(--font);color:var(--muted)}
+.mn-go{color:#A7B1BD;font-size:20px;line-height:1;transition:transform .15s,color .15s}
+.mn-i:hover .mn-go{color:var(--slate,#3F5061);transform:translateX(2px)}
+.mn-i.on{background:#F4EFD3}
+.mn-i.on::before{content:"";position:absolute;left:-2px;top:12px;bottom:12px;width:4px;border-radius:2px;background:var(--slate,#3F5061)}
+.mn-i.on .mn-ic{background:var(--slate,#3F5061);color:#fff}
+.mn-more .mn-i{min-height:48px;padding:7px 10px}
+.mn-more .mn-ic{width:34px;height:34px;border-radius:9px;margin-left:3px}
+.mn-more .mn-t strong{font-size:15px}
+.mn-about{margin-top:auto}
+.mn-small{list-style:none;margin:0;padding:2px 8px 0;display:flex;flex-wrap:wrap;gap:4px 18px}
+.mn-small a{display:inline-block;padding:6px 0;font:500 14px var(--font);color:var(--ink);text-decoration:underline;text-decoration-color:#C5CDD6;text-underline-offset:3px}
+.mn-small a:hover{text-decoration-color:currentColor}
+@media (max-width:600px){body[data-ver="d"] .layer.side{padding:18px 14px 24px}.mn-i{min-height:52px}}
