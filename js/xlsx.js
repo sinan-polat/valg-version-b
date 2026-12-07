@@ -26,13 +26,13 @@
     `<font><b/><sz val="11"/><color rgb="${NAVY}"/><name val="Calibri"/><family val="2"/></font>`,
     '<font><b/><sz val="12"/><color rgb="FF0F1E3A"/><name val="Calibri"/><family val="2"/></font>',
   ];
-  const NUMFMTS = { 165: '0.0', 166: '+0;-0;0', 167: '+0.0;-0.0;0.0', 168: '#,##0.00' };
+  const NUMFMTS = { 165: '0.0', 166: '+0;-0;0', 167: '+0.0;-0.0;0.0', 168: '#,##0.00', 169: '0.00', 170: '+0.00;-0.00;0.00' };
   // [font, fill('navy'|'soft'|hex|null), border(0 ingen,1 bund,2 top), numFmt, align]
   const STY = {
     text: [0], bold: [1], title: [2], note: [3], section: [6],
     head: [1, 'soft', 1, 0, 'wrapc'], headl: [1, 'soft', 1, 0, 'wrapl'], group: [4, 'navy', 0, 0, 'wrapc'], groupl: [4, 'navy', 0, 0, 'left'],
     th: [4, 'navy', 0, 0, 'wrapl'], thc: [4, 'navy', 0, 0, 'wrapc'], key: [3, null, 0, 0, 'top'], val: [1, null, 0, 0, 'topwrap'], wrap: [0, null, 0, 0, 'topwrap'], dec: [0, null, 0, 168],
-    int: [0, null, 0, 3], pct: [0, null, 0, 165], dint: [0, null, 0, 166], dpct: [0, null, 0, 167], seat: [1, null, 0, 0],
+    int: [0, null, 0, 3], pct: [0, null, 0, 165], pct2: [0, null, 0, 169], dpct2: [0, null, 0, 170], dint: [0, null, 0, 166], dpct: [0, null, 0, 167], seat: [1, null, 0, 0],
     tText: [1, null, 2], tInt: [1, null, 2, 3], tPct: [1, null, 2, 165], tSeat: [1, null, 2, 0], tDint: [1, null, 2, 166], tBlank: [1, null, 2],
   };
 
@@ -187,7 +187,9 @@
   /* en Excel-tabel: overskrift i række 1, fast overskrift, filtre, stribede rækker og talformater */
   function tableSheet(name, head, rows, types, o) {
     o = o || {}; head = uniq(head);
-    const ty = types || head.map((t, i) => typeOf(t, rows.map(r => r[i])));
+    let ty = types || head.map((t, i) => typeOf(t, rows.map(r => r[i])));
+    /* rå data: andele vises med de to decimaler, der står i filen – ellers kan Excel runde 1,05 op til 1,1, mens siden viser 1,0 */
+    if (o.raw !== false) ty = ty.map(t => t === 'pct' ? 'pct2' : t === 'dpct' ? 'dpct2' : t);
     const n = Math.max(rows.length, 1), ref = `A1:${colName(head.length - 1)}${n + 1}`;
     const body = rows.length ? rows : [head.map(() => '')];
     return { name, widths: o.widths || fitW(head, rows, ty, 8, o.max || 42), freeze: 1, freezeCol: o.freezeCol || 0, filter: ref, table: { name: o.tname || name }, printTitles: 1, tab: o.tab,
@@ -242,7 +244,7 @@
       ov.push(h2); sumHeadRow = ov.length;
       list.forEach(p => {
         const col = P[p] && P[p].color, r = [col ? { v: p, fill: col } : { v: p, s: 'bold' }, { v: pname(p), s: 'text' }];
-        if (iV >= 0) r.push({ v: agg[p].v, s: 'int' }, { v: tot ? +(agg[p].v / tot * 100).toFixed(2) : (one ? (rows.find(x => x[iP] === p) || [])[iS] : ''), s: 'pct' });
+        if (iV >= 0) r.push({ v: agg[p].v, s: 'int' }, { v: tot ? agg[p].v / tot * 100 : (one ? (rows.find(x => x[iP] === p) || [])[iS] : ''), s: 'pct' });
         if (hasM) r.push({ v: agg[p].m, s: 'seat' });
         ov.push(r);
       });
@@ -269,10 +271,10 @@
         const pw = hd.slice(1).map(t => Math.min(18, Math.max(11, ...String(t).split(/\s+/).map(w => w.length + 2))));
         /* farveskala pr. kolonne: man ser med det samme, hvor hvert parti står stærkest */
         const cf = ps.map((p, i) => ({ ref: `${colName(i + 1)}2:${colName(i + 1)}${n}`, color }));
-        return tableSheet(name, hd, body, tys, { freezeCol: 1, tname, widths: [Math.min(32, Math.max(14, ...areas.map(a => String(a).length + 2)))].concat(pw), cf });
+        return tableSheet(name, hd, body, tys, { raw: false, freezeCol: 1, tname, widths: [Math.min(32, Math.max(14, ...areas.map(a => String(a).length + 2)))].concat(pw), cf });
       };
       const valid = {}; if (iV >= 0) rows.forEach(r => { valid[r[areaCol]] = (valid[r[areaCol]] || 0) + (typeof r[iV] === 'number' ? r[iV] : 0); });
-      if (iS >= 0 || iV >= 0) sheets.push(wide('Andel pr. område', 'AndelPrOmraade', (r, a) => iS >= 0 && typeof r[iS] === 'number' ? r[iS] : valid[a] ? +(r[iV] / valid[a] * 100).toFixed(2) : '', 'pct', 'FF8FA9C4'));
+      if (iS >= 0 || iV >= 0) sheets.push(wide('Andel pr. område', 'AndelPrOmraade', (r, a) => iV >= 0 && valid[a] && typeof r[iV] === 'number' ? r[iV] / valid[a] * 100 : iS >= 0 && typeof r[iS] === 'number' ? r[iS] : '', 'pct', 'FF8FA9C4'));
       if (iM >= 0 && rows.some(r => typeof r[iM] === 'number')) sheets.push(wide('Mandater pr. område', 'MandaterPrOmraade', r => r[iM], 'int', 'FFC9B458'));
     }
     ov.push([]); line('Sådan bruger du filen', 'section');

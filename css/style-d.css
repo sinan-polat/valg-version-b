@@ -1056,3 +1056,4 @@ body[data-ver="d"] .hdr-btn.tvlink:hover{background:#F4EFC9;color:var(--ink)}
 .mapbox.dark .mapvis button[aria-pressed="true"],.mapbox.dark .ml-lag button[aria-pressed="true"]{color:var(--slate,#3F5061)}
 .mapco{background:rgba(47,61,75,.95);color:#E0E7EE}
 .mapco .co-x{color:#C3CFDB}
+.mapco .co-p i{box-shadow:0 0 0 1.5px rgba(255,255,255,.9);flex:none}

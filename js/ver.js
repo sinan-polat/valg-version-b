@@ -7,6 +7,7 @@
     if (v === 'a' || v === 'b' || v === 'c' || v === 'd') sessionStorage.setItem('valgVer', v); else v = sessionStorage.getItem('valgVer');
   } catch (e) {}
   var test = false; try { test = new URLSearchParams(location.search).has('test'); } catch (e) {}
-  // standard = d (nyeste design). Testpanelet (?test=1) uden version giver b, så A/B-testen er uændret.
-  window.VVER = v === 'a' ? 'a' : v === 'b' ? 'b' : v === 'c' ? 'c' : v === 'd' ? 'd' : test ? 'b' : 'd';
+  // standard = d («Sætningen» – det, rapporten kalder version B). Runde 14: også testpanelet (?test=1) uden version giver d,
+  // så testen aldrig ved et uheld kører på det gamle, opgavebaserede design. Det gamle design kan stadig åbnes med ?v=b.
+  window.VVER = v === 'a' ? 'a' : v === 'b' ? 'b' : v === 'c' ? 'c' : 'd';
 })();

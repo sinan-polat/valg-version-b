@@ -188,7 +188,7 @@
       else location.hash = resultHref(it.id, KV);
     }
     function searchBox({ placeholder, id, onlyCands, valg, onKommune }) {
-      const pick = it => (onKommune && it.type === 'kommune') ? onKommune(it.id) : pickItem(it);
+      const pick = it => (onKommune && it.type === 'kommune') ? (log('search', it.label), onKommune(it.id)) : pickItem(it); /* runde 14: søgning på forsiden tælles også i testpanelet */
       const inp = h('input', { type: 'text', id, placeholder, 'aria-label': placeholder, 'data-enter': 'first' });
       const getItems = q => onlyCands ? candSearch(q, valg, 7).map(candItem) : H.searchAll(q);
       const form = h('form', { class: 'search', role: 'search', onsubmit: e => { e.preventDefault(); const f = getItems(inp.value)[0]; if (f) pick(f); else if (inp.value.trim()) location.hash = href('/ikke-med', { side: 'Søgning efter «' + inp.value.trim() + '»' }); } },

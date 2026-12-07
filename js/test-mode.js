@@ -31,6 +31,8 @@
 
   window.VLOG = function (type, detail) {
     if (!enabled || S.phase !== 'running') return;
+    /* runde 14: version D skifter visning uden at skifte adresse (sætningen) – hvert skift tælles som en side i rutestien */
+    if (type === 'sentence') { try { const st = JSON.parse(detail); type = 'route'; detail = `#/?do=${st.do}&omr=${st.omr}&valg=${st.valg}${st.do === 'sammenlign' ? '&cm=' + st.cm + (st.cm === 'tid' ? '&valg2=' + st.valg2 : '&omr2=' + st.omr2) : ''}`; } catch (e) { return; } }
     if (type === 'route') { if (S.routes[S.routes.length - 1] !== detail) S.routes.push(detail); }
     else if (type === 'dead') S.dead++;
     else if (type === 'sort') S.sorts++;

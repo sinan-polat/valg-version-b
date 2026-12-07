@@ -557,7 +557,7 @@
       h('p', { class: 'lead' }, `${ELS[valg].name} · ${ELS[valg].date} · afstemningsområde i ${k.label}`),
       h('section', { class: 'panel', style: 'margin-top:26px', 'aria-label': 'Nøgletal' }, h('div', { class: 'kpis', style: 'margin-top:0' },
         h('div', { class: 'stat main' }, h('div', { class: 'lbl' }, 'Valgdeltagelse'), h('div', { class: 'val' }, fmtP(st.turnout))),
-        h('div', { class: 'stat' }, h('div', { class: 'lbl' }, 'Ændring ift. forrige valg'), h('div', { class: 'val' }, st.prevTurn == null ? '–' : sgn(st.turnout - st.prevTurn) + ' %-point')),
+        h('div', { class: 'stat' }, h('div', { class: 'lbl' }, 'Ændring i stemmeprocent'), h('div', { class: 'val' }, st.prevTurn == null ? '–' : sgn(st.turnout - st.prevTurn) + ' %-point')),
         h('div', { class: 'stat' }, h('div', { class: 'lbl' }, 'Valgberettigede'), h('div', { class: 'val' }, fmtN(a.electorate))),
         h('div', { class: 'stat' }, h('div', { class: 'lbl' }, 'Afgivne stemmer'), h('div', { class: 'val' }, fmtN(a.cast))))),
       h('div', { class: 'toolbar' }, h('h2', { style: 'font-size:22px' }, 'Stemmer pr. parti'), h('span', { class: 'spacer' }),
@@ -595,7 +595,7 @@
         hasM ? h('div', { class: 'stat main' }, h('div', { class: 'lbl' }, 'Mandater i alt'), h('div', { class: 'val' }, fmtN(k.type === 'kommune' ? k.seats : rows0.reduce((t, r) => t + r.m, 0))))
           : h('div', { class: 'stat main' }, h('div', { class: 'lbl' }, isFA(valg) ? 'Resultat' : 'Valgberettigede'), h('div', { class: 'val' }, isFA(valg) ? (rows0.find(r => r.p === 'JA').share > 50 ? 'Ja' : 'Nej') : fmtN(R.electorate))),
         h('div', { class: 'stat' }, h('div', { class: 'lbl' }, k.type === 'kommune' ? 'Stemmeprocent' : 'Valgdeltagelse'), h('div', { class: 'val' }, fmtP(R.turnout))),
-        h('div', { class: 'stat' }, h('div', { class: 'lbl' }, 'Ændring ift. forrige valg'), h('div', { class: 'val' }, dT == null ? '–' : sgn(dT) + ' %-point')),
+        h('div', { class: 'stat' }, h('div', { class: 'lbl' }, 'Ændring i stemmeprocent'), h('div', { class: 'val' }, dT == null ? '–' : sgn(dT) + ' %-point')),
         h('div', { class: 'stat' }, h('div', { class: 'lbl' }, 'Afgivne stemmer'), h('div', { class: 'val' }, fmtN(R.cast)))),
       (() => {
         if (!hasM) return h('p', { class: 'mapnote', style: 'margin-top:14px' }, isFA(valg) ? 'Ved en folkeafstemning er der ingen mandater – kun ja- og nej-stemmer.' : `Ved ${TYPES[typeOf(valg)].name.replace(/^(?!Europa)./, c => c.toLowerCase())} fordeles mandaterne ${typeOf(valg) === 'rv' ? 'i hver region' : 'for hele landet'} – ikke i ${k.type === 'kommune' ? 'den enkelte kommune' : 'den enkelte region'}. Her ses stemmerne.`);

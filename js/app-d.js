@@ -85,7 +85,7 @@
       return { rows, seats: rows.reduce((t, r) => t + r.m, 0), turnout: R.turnout != null ? R.turnout : (R.electorate ? R.cast / R.electorate * 100 : 0), pending: false, type: a.type, nCounted: list.length, nTotal: a.kommuner.length, R, hasM: hasSeatsHere(valg, id) };
     }
     const fvBig = (() => { const o = {}; FV.kredse.forEach(k => k.kom.forEach(id => { o[id] = o[id] || {}; Object.keys(k.votes).forEach(p => { o[id][p] = (o[id][p] || 0) + k.votes[p]; }); })); const r = {}; Object.keys(o).forEach(id => { r[id] = Object.keys(o[id]).reduce((a, b) => o[id][a] > o[id][b] ? a : b); }); return r; })();
-    const sortRows = (rows, mode, key) => rows.slice().sort(mode === 'alpha' ? (a, b) => a.p.localeCompare(b.p, 'da') : (a, b) => (b[key] || 0) - (a[key] || 0) || b.m - a.m || a.p.localeCompare(b.p, 'da'));
+    const sortRows = (rows, mode, key) => rows.slice().sort(mode === 'alpha' ? (a, b) => a.p.localeCompare(b.p, 'da') : (a, b) => (b[key] || 0) - (a[key] || 0) || b.m - a.m || (b.share || 0) - (a.share || 0) || (b.votes || 0) - (a.votes || 0) || a.p.localeCompare(b.p, 'da')); /* runde 14: lige mange mandater → flest stemmer først */
 
     /* ---------- tilstand ---------- */
     /* seneste valg med rigtige datoer vælges automatisk (i dag Kommunalvalg 2025) */
@@ -213,7 +213,9 @@
         let bd = null;
         if (mobile) { bd = h('div', { class: 'sp-back' }); bd.addEventListener('click', () => closePop(true)); document.body.append(bd); }
         document.body.append(pop);
-        const place = () => { if (mobile) return; const r = btn.getBoundingClientRect(), pw = pop.offsetWidth, ph = pop.offsetHeight; let x = Math.min(r.left, innerWidth - pw - 12), y = r.bottom + 6; if (y + ph > innerHeight - 8 && r.top - ph - 6 > 8) y = r.top - ph - 6; pop.style.left = Math.max(8, x) + 'px'; pop.style.top = y + 'px'; };
+        /* runde 14: åbner panelet opad, hægtes det fast i bunden, så det bliver ved feltet, når listen bliver kortere under søgning (før svævede det langt over feltet) */
+        const place = () => { if (mobile) return; const r = btn.getBoundingClientRect(), pw = pop.offsetWidth, ph = pop.offsetHeight; const x = Math.min(r.left, innerWidth - pw - 12), y = r.bottom + 6; pop.style.left = Math.max(8, x) + 'px';
+          if (y + ph > innerHeight - 8 && r.top - ph - 6 > 8) { pop.style.top = 'auto'; pop.style.bottom = (innerHeight - r.top + 6) + 'px'; } else { pop.style.bottom = 'auto'; pop.style.top = y + 'px'; } };
         paint(); place(); if (opts[act]) setAct(act, true);
         const onDoc = e => { if (!pop.contains(e.target) && !btn.contains(e.target)) closePop(false); };
         const onWin = e => { if (e && e.type === 'scroll' && pop.contains(e.target)) return; closePop(false); };
@@ -287,7 +289,9 @@
     const lumOf = hex => { const n = parseInt(String(hex).replace('#', ''), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255].map(v => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }).reduce((t, v, i) => t + v * [0.2126, 0.7152, 0.0722][i], 0); };
     const inkOn = c => { const L = lumOf(c), cw = 1.05 / (L + 0.05), ci = (L + 0.05) / (lumOf('#0F1E3A') + 0.05); return ci > cw ? '#0F1E3A' : '#fff'; };
     const letter = (p, cls) => { const c = (D.parties[p] && D.parties[p].color) || '#0F1E3A'; return h('span', { class: 'box ' + (cls || ''), style: `--pc:${c};--pt:${inkOn(c)}`, 'aria-hidden': 'true' }, D.parties[p] && D.parties[p].answer ? p.charAt(0) : p); };
-    const dlt = (v, unit) => v == null ? '' : v === 0 ? '±0' : sgn(unit === 'pp' ? Math.round(v * 10) / 10 : v) + (unit === 'pp' ? ' pp' : '');
+    /* runde 14: procentpoint altid med én decimal (før stod der fx «+1 pp» ved siden af «+0,3 pp») */
+    const sgn1 = v => (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v).toLocaleString('da-DK', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+    const dlt = (v, unit) => v == null ? '' : unit === 'pp' ? (Math.abs(v) < 0.05 ? '±0' : sgn1(Math.round(v * 10) / 10) + ' pp') : v === 0 ? '±0' : sgn(v);
 
     /* stemmesedlen: rækker med bogstav i boks, navn, søjle og tal */
     function ballot(rows, metric, sortMode, opts) {
@@ -460,7 +464,7 @@
       return XLSX.report({ title, subtitle: 'Endeligt resultat · tal fra Danmarks Statistik',
         info: [['Valg', valgName], ['Indhold', desc]],
         notes: notes.filter(t => !/^Prototype|^Fanen «Data»/.test(t)),
-        head: ['Valg'].concat(head), rows: rows.map(r => [valgName].concat(r)) });
+        head, rows }); /* samme kolonner som forhåndsvisningen på siden lover; valget står på Overblik */
     }
 
     /* ============================ KORTET (v8) ============================
@@ -1206,7 +1210,7 @@
         rows.push([{ v: fa ? 'Svar' : 'Parti', s: 'head' }, { v: fa ? '' : 'Partinavn', s: 'headl' }].concat(per.map(k => ({ v: LBL[k], s: 'head' })), per.map(k => ({ v: LBL[k], s: 'head' })), dif.map(d => ({ v: d[1], s: 'head' }))));
         const headRow = rows.length;
         ps.forEach(p => {
-          const a = by[0][p], b = by[1][p], val = (x, k) => x ? (k === 'share' ? +x.share.toFixed(2) : x[k]) : (k === 'm' ? 0 : '');
+          const a = by[0][p], b = by[1][p], val = (x, k) => x ? (k === 'share' ? +x.share.toFixed(4) : x[k]) : (k === 'm' ? 0 : '');
           rows.push([{ v: p, fill: D.parties[p].color }, PN(p)].concat(per.map(k => ({ v: val(a, k), s: STY[k] })), per.map(k => ({ v: val(b, k), s: STY[k] })),
             dif.map(([k, , s]) => ({ v: k === 'm' ? ((a || {}).m || 0) - ((b || {}).m || 0) : +(((a || {}).share || 0) - ((b || {}).share || 0)).toFixed(1), s }))));
         });
@@ -1316,7 +1320,7 @@
           const mx = Math.max(1e-9, ...R.flatMap(r => list.map(p => val(r, p))));
           const show = v => key === 'm' ? String(v) : fmtP(v);
           const two = cols.length === 2, dname = ST.cm === 'tid' ? 'Ændring' : 'Forskel';
-          const dfmt = d => key === 'm' ? (d === 0 ? '±0' : sgn(d)) : (Math.abs(d) < 0.05 ? '±0' : sgn(Math.round(d * 10) / 10) + ' pp');
+          const dfmt = d => key === 'm' ? (d === 0 ? '±0' : sgn(d)) : (Math.abs(d) < 0.05 ? '±0' : sgn1(Math.round(d * 10) / 10) + ' pp');
           /* sætningen øverst */
           const top = r => r.rows.slice().sort((a, b) => (allM ? b.m - a.m : 0) || (b.share || 0) - (a.share || 0))[0];
           const pn = p => PN(p);
@@ -1462,15 +1466,16 @@
           root.append(h('p', { class: 'tv-lede tv-lede-s' }, h('strong', {}, String(nSeats)), ' byrådsmedlemmer · boblens størrelse viser partiets mandater'), box);
           const layout = () => {
             if (!box.isConnected) return;
-            const W = box.clientWidth, Hh = box.clientHeight; if (!W || !Hh) return;
+            const W = box.clientWidth, Hh = box.clientHeight - 10; if (!W || Hh <= 0) return; /* runde 14: lidt luft, så kanten på nederste række ikke skæres af */
             const gap = 14, dmin = Math.min(178, Hh * .34, (W - 14) * .48), dia = (k, m) => Math.max(dmin, k * Math.sqrt(m)), fits = k => { let x = 0, rowH = 0, y = 0; for (const b of bubs) { const d = dia(k, b.m); if (d > Hh || d > W) return false; if (x && x + d > W) { y += rowH + gap; x = 0; rowH = 0; } x += d + gap; rowH = Math.max(rowH, d); } return y + rowH <= Hh; };
             let lo = 10, hi = 2000; for (let i = 0; i < 30; i++) { const mid = (lo + hi) / 2; if (fits(mid)) lo = mid; else hi = mid; }
+            let cap = 30; /* runde 14: en mindre boble får aldrig større skrift end en større boble (før stod «Rune Vium» med kæmpeskrift ved siden af små navne) */
             bubs.forEach(b => {
               const d = dia(lo, b.m), longest = Math.max(4, ...b.L.map(x => x.name.length));
               /* én eller to kolonner – det, der giver den største skrift */
               const f1 = Math.min(d * .72 / (longest * .56), d * .8 / (b.m * 1.18 + 1.9));
               const f2 = Math.min(d * .37 / (longest * .56), d * .74 / (Math.ceil(b.m / 2) * 1.18 + 1.9));
-              const two = b.m > 3 && f2 > f1 * 1.1, f = Math.max(11, Math.min(30, two ? f2 : f1));
+              const two = b.m > 3 && f2 > f1 * 1.1, f = Math.max(11, Math.min(cap, two ? f2 : f1)); cap = f;
               Object.assign(b.el.style, { width: d + 'px', height: d + 'px', fontSize: f.toFixed(1) + 'px' });
               b.el.classList.toggle('two', two);
             });
